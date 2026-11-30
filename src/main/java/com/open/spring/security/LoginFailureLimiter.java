@@ -64,6 +64,7 @@ public class LoginFailureLimiter {
     }
 
     private static String key(String uid, String ip) {
-        return uid.toLowerCase(Locale.ROOT) + "|" + ip;
+        // Trimmed because the form login trims the username before it looks the person up.
+        return uid.trim().toLowerCase(Locale.ROOT) + "|" + ip;
     }
 }

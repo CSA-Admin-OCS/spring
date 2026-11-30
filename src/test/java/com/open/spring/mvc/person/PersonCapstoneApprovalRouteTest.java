@@ -40,6 +40,7 @@ import com.open.spring.security.CookieFactory;
 import com.open.spring.security.JwtAuthenticationEntryPoint;
 import com.open.spring.security.JwtRequestFilter;
 import com.open.spring.security.JwtTokenUtil;
+import com.open.spring.security.LoginFailureLimiter;
 import com.open.spring.security.MvcSecurityConfig;
 import com.open.spring.security.RateLimitFilter;
 import com.open.spring.security.SecurityConfig;
@@ -47,7 +48,7 @@ import com.open.spring.security.SecurityConfig;
 /** The approve and deny routes behind the real security filter chain. */
 @WebMvcTest(controllers = PersonViewController.class)
 @Import({SecurityConfig.class, MvcSecurityConfig.class, CookieFactory.class, JwtAuthenticationEntryPoint.class,
-        JwtRequestFilter.class, RateLimitFilter.class})
+        LoginFailureLimiter.class, JwtRequestFilter.class, RateLimitFilter.class})
 @TestPropertySource(properties = "person.default-password=not-used")
 class PersonCapstoneApprovalRouteTest {
 

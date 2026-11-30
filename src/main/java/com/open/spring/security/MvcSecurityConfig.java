@@ -21,6 +21,7 @@ import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 import jakarta.servlet.DispatcherType;
@@ -60,6 +61,9 @@ public class MvcSecurityConfig {
 
     @Autowired
     private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+
+    @Autowired
+    private LoginFailureLimiter loginFailureLimiter;
 
     // Tracks every live MVC HttpSession by principal so a password reset can force-expire
     // whatever session(s) that uid currently holds -- previously a known gap (the JWT path
@@ -150,13 +154,23 @@ public class MvcSecurityConfig {
             .exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint(
                     new ApiAwareAuthenticationEntryPoint("/login", jwtAuthenticationEntryPoint)))
+            // Same wrong-password cap as /authenticate, checked before the password is.
+            .addFilterBefore(new FormLoginFailureFilter(loginFailureLimiter), UsernamePasswordAuthenticationFilter.class)
             .formLogin(form -> form
                 .loginPage("/login")
+                .failureHandler((request, response, exception) -> {
+                    loginFailureLimiter.recordFailure(
+                        FormLoginFailureFilter.username(request), request.getRemoteAddr());
+                    response.sendRedirect("/login?error");
+                })
                 .successHandler((request, response, authentication) -> {
                     if (authentication == null || !authentication.isAuthenticated()) {
                         response.sendRedirect("/login?error");
                         return;
                     }
+
+                    loginFailureLimiter.recordSuccess(
+                        FormLoginFailureFilter.username(request), request.getRemoteAddr());
 
                     UserDetails userDetails = (UserDetails) authentication.getPrincipal();
                     List<String> roles = authentication.getAuthorities().stream()

@@ -51,6 +51,7 @@ import com.open.spring.security.CookieFactory;
 import com.open.spring.security.JwtAuthenticationEntryPoint;
 import com.open.spring.security.JwtRequestFilter;
 import com.open.spring.security.JwtTokenUtil;
+import com.open.spring.security.LoginFailureLimiter;
 import com.open.spring.security.MvcSecurityConfig;
 import com.open.spring.security.RateLimitFilter;
 import com.open.spring.security.SecurityConfig;
@@ -245,6 +246,10 @@ final class ProbeContext implements AutoCloseable {
 
         @Bean CookieFactory cookieFactory() {
             return new CookieFactory();
+        }
+
+        @Bean LoginFailureLimiter loginFailureLimiter() {
+            return new LoginFailureLimiter(10, 15);
         }
 
         @Bean JwtTokenUtil jwtTokenUtil() {
