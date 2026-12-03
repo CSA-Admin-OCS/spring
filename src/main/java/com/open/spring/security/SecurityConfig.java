@@ -3,6 +3,7 @@ package com.open.spring.security;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,12 +14,16 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RegexRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import com.open.spring.security.rbac.AccessPolicy;
+import com.open.spring.security.rbac.ShadowAccessFilter;
 
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -67,6 +72,11 @@ public class SecurityConfig {
 
     @Autowired
     private RateLimitFilter rateLimitFilter;
+
+    // The RBAC shadow phase. Absent where permissions.json is not loaded (rbac.shadow.enabled=false, test slices),
+    // and then the chain is exactly what it was.
+    @Autowired
+    private ObjectProvider<AccessPolicy> accessPolicy;
 
     @Bean
     @Order(1)
@@ -275,6 +285,9 @@ public class SecurityConfig {
                 .addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class)
                 // Rate limit after the JWT filter so logged-in users are limited per user, not per IP
                 .addFilterAfter(rateLimitFilter, JwtRequestFilter.class);
+
+        // Shadow phase: compare each request with permissions.json and log a difference. It answers nothing itself.
+        accessPolicy.ifAvailable(policy -> http.addFilterBefore(new ShadowAccessFilter(policy, "api"), AuthorizationFilter.class));
 
         return http.build();
     }

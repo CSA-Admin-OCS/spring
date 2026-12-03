@@ -17,26 +17,27 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Reads {@code permissions.json}, the file that says who may make each request, and refuses one that is unclear.
+ * Both the check in the tests and {@link AccessPolicy} in the running application read it with this class.
  *
  * <p>A request is written "METHOD /path", with the path as Spring matches it ("GET /api/person/{id}"). It is in
  * exactly one list. A request in no list is one the file says nothing about, which the check reports.
  */
-final class PolicyFile {
+public final class PolicyFile {
 
-    /** Where the file lives. Nothing reads it while the application runs: it is checked, not enforced. */
-    static final String PATH = "src/main/resources/data/permissions.json";
+    /** Where the file lives in the repository. The running application reads the same file from the classpath ({@link AccessPolicy}). */
+    public static final String PATH = "src/main/resources/data/permissions.json";
 
     static final List<String> KEYS = List.of("role_names", "public", "public_restricted", "legacy_open", "signed_in", "roles");
     private static final Pattern REQUEST = Pattern.compile("^(GET|POST|PUT|DELETE|PATCH) /\\S*$");
     private static final Pattern ROLE_NAME = Pattern.compile("^ROLE_[A-Z_]+$");
 
     /** Each request's level, and which list holds it, for a person to read. */
-    record Entry(String level, String list) {
+    public record Entry(String level, String list) {
     }
 
-    record Policy(Set<String> roleNames, Map<String, Entry> entries) {
+    public record Policy(Set<String> roleNames, Map<String, Entry> entries) {
         /** The level the file gives a request, or null when it says nothing about it. */
-        String levelOf(String request) {
+        public String levelOf(String request) {
             Entry entry = entries.get(request);
             return entry == null ? null : entry.level();
         }
@@ -45,7 +46,7 @@ final class PolicyFile {
     private PolicyFile() {
     }
 
-    static Policy parse(String json) {
+    public static Policy parse(String json) {
         ObjectMapper mapper = new ObjectMapper()
                 .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
                 .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);

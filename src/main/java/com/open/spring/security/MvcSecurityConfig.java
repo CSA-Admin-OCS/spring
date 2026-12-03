@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -21,7 +22,11 @@ import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
+
+import com.open.spring.security.rbac.AccessPolicy;
+import com.open.spring.security.rbac.ShadowAccessFilter;
 
 import jakarta.servlet.DispatcherType;
 
@@ -60,6 +65,10 @@ public class MvcSecurityConfig {
 
     @Autowired
     private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+
+    // The RBAC shadow phase; see SecurityConfig.
+    @Autowired
+    private ObjectProvider<AccessPolicy> accessPolicy;
 
     // Tracks every live MVC HttpSession by principal so a password reset can force-expire
     // whatever session(s) that uid currently holds -- previously a known gap (the JWT path
@@ -193,6 +202,9 @@ public class MvcSecurityConfig {
                     response.addHeader(HttpHeaders.SET_COOKIE, cookieFactory.expiredJwtLegacyLocalhostCookie().toString());
                     response.sendRedirect("/login?logout");
                 }));
+
+        // Shadow phase: compare each request with permissions.json and log a difference. It answers nothing itself.
+        accessPolicy.ifAvailable(policy -> http.addFilterBefore(new ShadowAccessFilter(policy, "mvc"), AuthorizationFilter.class));
 
         return http.build();
     }

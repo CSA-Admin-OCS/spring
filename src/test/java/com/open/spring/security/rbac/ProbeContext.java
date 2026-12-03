@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -33,6 +34,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -110,19 +112,33 @@ final class ProbeContext implements AutoCloseable {
     private final FilterChainProxy chains;
 
     static ProbeContext real() {
-        return new ProbeContext(RealChains.class);
+        return new ProbeContext(RealChains.class, null);
     }
 
     static ProbeContext fixture() {
-        return new ProbeContext(FixtureChains.class);
+        return new ProbeContext(FixtureChains.class, null);
     }
 
-    private ProbeContext(Class<?> config) {
+    /** The real chains with the shadow check in them, comparing requests with this policy. */
+    static ProbeContext realWithShadow(AccessPolicy policy) {
+        return new ProbeContext(RealChains.class, policy);
+    }
+
+    /** The fixture chains with the shadow check in them. */
+    static ProbeContext fixtureWithShadow(AccessPolicy policy) {
+        return new ProbeContext(FixtureChains.class, policy);
+    }
+
+    private ProbeContext(Class<?> config, AccessPolicy policy) {
         context = new AnnotationConfigWebApplicationContext();
         context.setServletContext(new MockServletContext());
         context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("probe",
                 Map.of("jwt.secret", TEST_SECRET, "jwt.cookie.secure", "false")));
         context.register(config);
+        if (policy != null) {
+            // the application finds its policy by component scan; here it is handed in
+            context.addBeanFactoryPostProcessor(beans -> beans.registerSingleton("accessPolicy", policy));
+        }
         context.refresh();
         chains = context.getBean("springSecurityFilterChain", FilterChainProxy.class);
         mvc = MockMvcBuilders.webAppContextSetup(context).addFilters((Filter) chains).build();
@@ -139,9 +155,31 @@ final class ProbeContext implements AutoCloseable {
         return context.getBeansWithAnnotation(org.springframework.stereotype.Controller.class).size();
     }
 
-    /** A path that matches the pattern: every variable and wildcard filled with something. */
+    /**
+     * A path that matches the pattern: every variable and wildcard filled with something. A variable may carry a regex
+     * with braces of its own, "{identity:[A-Za-z0-9_-]{1,64}}", so a variable ends at its matching brace.
+     */
     static String concrete(String pattern) {
-        return pattern.replaceAll("\\{[^}]*}", "1").replace("**", "x").replace("*", "x");
+        StringBuilder out = new StringBuilder();
+        int depth = 0;
+        boolean afterStar = false;
+        for (char c : pattern.toCharArray()) {
+            if (c == '{') {
+                if (depth++ == 0) {
+                    out.append('1');
+                }
+            } else if (c == '}' && depth > 0) {
+                depth--;
+            } else if (depth == 0) {
+                if (c != '*') {
+                    out.append(c);
+                } else if (!afterStar) {
+                    out.append('x');
+                }
+                afterStar = c == '*';
+            }
+        }
+        return out.toString();
     }
 
     /** Which chain's filters take this path: "api" when the JWT filter is among them, "mvc" when it is not, "none" when no chain matches. */
@@ -309,7 +347,8 @@ final class ProbeContext implements AutoCloseable {
     static class FixtureChains extends Beans {
         @Bean
         @Order(1)
-        SecurityFilterChain api(HttpSecurity http, JwtRequestFilter jwtFilter, JwtAuthenticationEntryPoint entryPoint) throws Exception {
+        SecurityFilterChain api(HttpSecurity http, JwtRequestFilter jwtFilter, JwtAuthenticationEntryPoint entryPoint,
+                ObjectProvider<AccessPolicy> shadow) throws Exception {
             http.securityMatcher("/api/**")
                     .csrf(csrf -> csrf.disable())
                     .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -322,12 +361,13 @@ final class ProbeContext implements AutoCloseable {
                     .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(entryPoint)
                             .accessDeniedHandler((request, response, denied) -> response.setStatus(403)))
                     .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+            shadow.ifAvailable(policy -> http.addFilterBefore(new ShadowAccessFilter(policy, "api"), AuthorizationFilter.class));
             return http.build();
         }
 
         @Bean
         @Order(2)
-        SecurityFilterChain pages(HttpSecurity http) throws Exception {
+        SecurityFilterChain pages(HttpSecurity http, ObjectProvider<AccessPolicy> shadow) throws Exception {
             http.securityMatcher("/**")
                     .csrf(csrf -> csrf.disable())
                     .authorizeHttpRequests(auth -> auth
@@ -336,6 +376,7 @@ final class ProbeContext implements AutoCloseable {
                             .anyRequest().authenticated())
                     .formLogin(form -> form.loginPage("/login").permitAll())
                     .exceptionHandling(Customizer.withDefaults());
+            shadow.ifAvailable(policy -> http.addFilterBefore(new ShadowAccessFilter(policy, "mvc"), AuthorizationFilter.class));
             return http.build();
         }
     }
