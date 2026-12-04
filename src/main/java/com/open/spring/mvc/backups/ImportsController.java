@@ -94,8 +94,7 @@ public class ImportsController {
         new ImportEndpoint("/api/people/bulk/import", "person"),
         new ImportEndpoint("/api/groups/bulk/create", "groups"),
         new ImportEndpoint("/api/tinkle/bulk/create", "tinkle"),
-        new ImportEndpoint("/api/calendar/add_bulk", "calendar"),
-        new ImportEndpoint("/bank/bulk/create", "bank")
+        new ImportEndpoint("/api/calendar/add_bulk", "calendar")
     );
 
     // ========== INITIALIZATION ==========
