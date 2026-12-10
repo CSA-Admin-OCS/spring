@@ -39,7 +39,9 @@ public class GradeController {
     @Autowired
     private com.open.spring.mvc.gist.GitHubGistClient gitHubGistClient;
 
+    // Every student's grades: teachers and admins only, like update and delete
     @GetMapping
+    @PreAuthorize("hasAnyAuthority('ROLE_TEACHER','ROLE_ADMIN')")
     public List<Grade> getAllGrades() {
         List<Grade> out = new ArrayList<>();
         for (com.open.spring.mvc.person.Person p : personRepository.findAll()) {
@@ -55,6 +57,7 @@ public class GradeController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_TEACHER','ROLE_ADMIN')")
     public ResponseEntity<Grade> getGradeById(@PathVariable Long id) {
         for (com.open.spring.mvc.person.Person p : personRepository.findAll()) {
             List<Map<String, Object>> gjs = p.getGradesJson();
@@ -71,22 +74,27 @@ public class GradeController {
         return ResponseEntity.notFound().build();
     }
 
+    // A student reads only their own grades; teachers and admins read anyone's
     @GetMapping("/student/{uid}")
-    public List<Grade> getGradesByStudent(@PathVariable String uid) {
+    public ResponseEntity<List<Grade>> getGradesByStudent(@AuthenticationPrincipal UserDetails caller, @PathVariable String uid) {
+        if (!isStaff(caller) && (caller == null || !caller.getUsername().equals(uid))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         com.open.spring.mvc.person.Person p = personRepository.findByUid(uid);
         List<Grade> out = new ArrayList<>();
-        if (p == null) return out;
+        if (p == null) return ResponseEntity.ok(out);
         List<Map<String, Object>> gjs = p.getGradesJson();
-        if (gjs == null) return out;
+        if (gjs == null) return ResponseEntity.ok(out);
         for (Map<String, Object> m : gjs) {
             Grade g = mapToGrade(m);
             if (g.getUid() == null) g.setUid(uid);
             out.add(g);
         }
-        return out;
+        return ResponseEntity.ok(out);
     }
 
     @GetMapping("/assignment/{assignment}")
+    @PreAuthorize("hasAnyAuthority('ROLE_TEACHER','ROLE_ADMIN')")
     public List<Grade> getGradesByAssignment(@PathVariable String assignment) {
         List<Grade> out = new ArrayList<>();
         for (com.open.spring.mvc.person.Person p : personRepository.findAll()) {
