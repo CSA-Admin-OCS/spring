@@ -19,8 +19,7 @@ import lombok.NoArgsConstructor;
  * just fill this table with broken test runs).
  *
  * personId/personUid are both stored (not just a Person foreign key) so listing a student's
- * saved results never needs a join back to Person, matching the pattern already used by
- * Adventure and Games (see ModelInit's buildAdventureTableSql/buildGamesTableSql).
+ * saved results never needs a join back to Person.
  */
 @Data
 @NoArgsConstructor

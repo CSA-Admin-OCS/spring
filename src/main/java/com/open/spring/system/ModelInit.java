@@ -98,20 +98,9 @@ public class ModelInit {
     @Transactional
     CommandLineRunner run() {
         return args -> {
-            // Ensure unified manual tables exist before any seeding.
+            // Tables and columns an existing database may predate; a new one gets them from db_init.
             if (dataSource != null) {
                 try (Connection conn = dataSource.getConnection(); Statement st = conn.createStatement()) {
-                    String createAdventure = buildAdventureTableSql(conn);
-                    st.execute(createAdventure);
-                    System.out.println("Ensured 'adventure' table exists");
-
-                    try {
-                        st.execute("ALTER TABLE adventure ADD COLUMN details TEXT;");
-                        System.out.println("Added 'details' column to 'adventure' table");
-                    } catch (SQLException ignore) {
-                        // column may already exist; ignore
-                    }
-
                     try {
                         st.execute("ALTER TABLE assignment ADD COLUMN ai_rubric TEXT;");
                         System.out.println("Added 'ai_rubric' column to 'assignment' table");
@@ -138,13 +127,10 @@ public class ModelInit {
 
                     String createDirectMessageReadState = buildDirectMessageReadStateTableSql(conn);
                     st.execute(createDirectMessageReadState);
-                    System.out.println("Ensured 'direct_message_read_state' table exists");
                     addDirectMessageReadStateColumns(st);
 
                     String createScrapedResult = buildScrapedResultTableSql(conn);
                     st.execute(createScrapedResult);
-                    System.out.println("Ensured 'scraped_result' table exists");
-
                 } catch (SQLException e) {
                     System.err.println("Failed to ensure manual tables: " + e.getMessage());
                 }
@@ -160,8 +146,7 @@ public class ModelInit {
             long personCount = personJpaRepository.count();
             assignmentSyncAccountProvisioner.provisionIfConfigured();
             if (personCount > 0) {
-                System.out.println("Database already contains " + personCount + " persons. Skipping ModelInit...");
-                return;
+                return; // seed data is only for a new database (scripts/db_init.py)
             }
         
             System.out.println("Loading default sample data...");
@@ -205,11 +190,7 @@ public class ModelInit {
                     announcementJPA.save(new AnnouncementEntity(announcement.getAuthor(), announcement.getTitle(), announcement.getBody(), announcement.getTags())); // JPA save
                 }
             }
-            // Adventure sub-APIs have been merged into a single Adventure table/entity.
 
-
-
-            
             List<Comment> Comments = Comment.init();
             for (Comment Comment : Comments) {
                 List<Comment> CommentFound = CommentJPA.findByAssignment(Comment.getAssignment()); 
@@ -366,19 +347,6 @@ public class ModelInit {
         };
     }
 
-    private boolean isSqliteDatabase() {
-        if (dataSource == null) {
-            return false;
-        }
-
-        try (Connection connection = dataSource.getConnection()) {
-            String jdbcUrl = connection.getMetaData().getURL();
-            return jdbcUrl != null && jdbcUrl.startsWith("jdbc:sqlite:");
-        } catch (SQLException e) {
-            return false;
-        }
-    }
-
     private boolean isMySqlDatabase(Connection connection) throws SQLException {
         String jdbcUrl = connection.getMetaData().getURL();
         return jdbcUrl != null && jdbcUrl.startsWith("jdbc:mysql:");
@@ -392,54 +360,6 @@ public class ModelInit {
 
         String safeIdentifier = identifier.replace(quote, quote + quote);
         return quote + safeIdentifier + quote;
-    }
-
-    private String buildAdventureTableSql(Connection connection) throws SQLException {
-        String idColumn = isMySqlDatabase(connection)
-            ? quoteIdentifier(connection, "id") + " BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY"
-            : quoteIdentifier(connection, "id") + " INTEGER PRIMARY KEY AUTOINCREMENT";
-
-        return "CREATE TABLE IF NOT EXISTS " + quoteIdentifier(connection, "adventure") + " ("
-                + idColumn + ","
-                + quoteIdentifier(connection, "person_id") + " INTEGER,"
-                + quoteIdentifier(connection, "person_uid") + " TEXT,"
-                + quoteIdentifier(connection, "question_id") + " INTEGER,"
-                + quoteIdentifier(connection, "question_title") + " TEXT,"
-                + quoteIdentifier(connection, "question_content") + " TEXT,"
-                + quoteIdentifier(connection, "question_category") + " TEXT,"
-                + quoteIdentifier(connection, "question_points") + " INTEGER,"
-                + quoteIdentifier(connection, "choice_id") + " INTEGER,"
-                + quoteIdentifier(connection, "choice_text") + " TEXT,"
-                + quoteIdentifier(connection, "choice_is_correct") + " INTEGER,"
-                + quoteIdentifier(connection, "answer_is_correct") + " INTEGER,"
-                + quoteIdentifier(connection, "answer_content") + " TEXT,"
-                + quoteIdentifier(connection, "chat_score") + " INTEGER,"
-                + quoteIdentifier(connection, "rubric_ruid") + " TEXT,"
-                + quoteIdentifier(connection, "rubric_criteria") + " TEXT,"
-                + quoteIdentifier(connection, "balance") + " REAL,"
-                + quoteIdentifier(connection, "created_at") + " TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
-                + ");";
-    }
-
-    private String buildGamesTableSql(Connection connection) throws SQLException {
-        String idColumn = isMySqlDatabase(connection)
-            ? quoteIdentifier(connection, "id") + " BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY"
-            : quoteIdentifier(connection, "id") + " INTEGER PRIMARY KEY AUTOINCREMENT";
-
-        return "CREATE TABLE IF NOT EXISTS " + quoteIdentifier(connection, "games") + " ("
-                + idColumn + ","
-                + quoteIdentifier(connection, "person_id") + " INTEGER,"
-                + quoteIdentifier(connection, "person_uid") + " TEXT,"
-                + quoteIdentifier(connection, "type") + " TEXT,"
-                + quoteIdentifier(connection, "tx_id") + " TEXT,"
-                + quoteIdentifier(connection, "bet_amount") + " REAL,"
-                + quoteIdentifier(connection, "amount") + " REAL,"
-                + quoteIdentifier(connection, "balance") + " REAL,"
-                + quoteIdentifier(connection, "result") + " TEXT,"
-                + quoteIdentifier(connection, "success") + " INTEGER,"
-                + quoteIdentifier(connection, "details") + " TEXT,"
-                + quoteIdentifier(connection, "created_at") + " TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
-                + ");";
     }
 
     /**
