@@ -103,13 +103,19 @@ def render(pairs):
 
 
 def parse_current(text):
-    """(the projects in the file's text, None) or ({}, why it can't be read). A file that isn't valid JSON is out of date."""
+    """(the projects in the file's text, a note or None). A file that isn't valid JSON is out of date, and is read past a trailing comma when it can be."""
     if not text.strip():
         return {}, None
     try:
         loaded = json.loads(text)
     except json.JSONDecodeError as error:
-        return {}, f"the file is not valid JSON ({error}); the script writes it afresh"
+        # a trailing comma is the usual hand-edit mistake: read past it, so only the real differences are listed
+        try:
+            loaded = json.loads(re.sub(r",(\s*})", r"\1", text))
+        except json.JSONDecodeError:
+            return {}, f"the file is not valid JSON ({error}); the script writes it afresh"
+        if isinstance(loaded, dict):
+            return loaded, f"the file is not valid JSON ({error}), so Spring would not start with it"
     if not isinstance(loaded, dict):
         return {}, "the file is not one object of permalinks and group names; the script writes it afresh"
     return loaded, None
@@ -117,10 +123,11 @@ def parse_current(text):
 
 def differences(current, wanted):
     """What has to change in the file, one line each."""
-    old, unreadable = parse_current(current)
-    if unreadable:
-        return [unreadable] + [f"add     {key} -> {wanted[key]}" for key in sorted(wanted)]
-    out = [f"add     {key} -> {wanted[key]}" for key in sorted(set(wanted) - set(old))]
+    old, note = parse_current(current)
+    if note and not old:
+        return [note] + [f"add     {key} -> {wanted[key]}" for key in sorted(wanted)]
+    out = [note] if note else []
+    out += [f"add     {key} -> {wanted[key]}" for key in sorted(set(wanted) - set(old))]
     out += [f"remove  {key} (was {old[key]})" for key in sorted(set(old) - set(wanted))]
     out += [f"change  {key}: {old[key]} -> {wanted[key]}" for key in sorted(set(old) & set(wanted)) if old[key] != wanted[key]]
     if not out and current != render(wanted):

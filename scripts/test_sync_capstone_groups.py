@@ -201,10 +201,10 @@ class RunningTheScript(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("remove  /capstone/fake-test-x/", out)
 
-    def test_a_file_that_is_not_valid_json_is_reported_and_then_rewritten_not_a_crash(self):
-        """For example a hand edit that left a trailing comma."""
+    def test_a_file_that_can_not_be_read_at_all_is_reported_and_then_rewritten_not_a_crash(self):
+        """For example a half-saved file."""
         with open(self.pages.out(), "w", encoding="utf-8") as fh:
-            fh.write('{\n  "/capstone/fake-test-a/": "fake-test-a-group",\n  \n}\n')
+            fh.write('{\n  "/capstone/fake-test-a/": ')
         code, out, err = run(self.pages, "--check")
         self.assertEqual((code, err), (1, ""))
         self.assertIn("not valid JSON", out)
@@ -212,6 +212,21 @@ class RunningTheScript(unittest.TestCase):
         code, out, _ = run(self.pages)
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(self.pages.read_out()), {"/capstone/fake-test-a/": "fake-test-a-group"})
+
+    def test_a_trailing_comma_is_read_past_so_only_the_real_differences_are_listed(self):
+        """A project line deleted by hand, with the comma above it left behind."""
+        with open(self.pages.out(), "w", encoding="utf-8") as fh:
+            fh.write('{\n  "/capstone/fake-test-b/": "fake-test-b-group",\n  \n}\n')
+        self.pages.add("b.md", post('"/capstone/fake-test-b/"', '"fake-test-b-group"'))
+        code, out, _ = run(self.pages, "--check")
+        self.assertEqual(code, 1)
+        self.assertIn("not valid JSON", out)
+        self.assertIn("Spring would not start", out)
+        self.assertIn("add     /capstone/fake-test-a/ -> fake-test-a-group", out)
+        self.assertNotIn("fake-test-b-group", out, "the project that is in the file is not listed")
+        code, _, _ = run(self.pages)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(self.pages.read_out()), {"/capstone/fake-test-a/": "fake-test-a-group", "/capstone/fake-test-b/": "fake-test-b-group"})
 
     def test_a_file_that_is_not_an_object_is_treated_the_same_way(self):
         with open(self.pages.out(), "w", encoding="utf-8") as fh:
