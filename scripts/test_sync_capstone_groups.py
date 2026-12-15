@@ -179,6 +179,28 @@ class RunningTheScript(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("written differently", out)
 
+    def test_a_rewrite_that_would_remove_more_than_half_the_projects_is_refused_unless_allowed(self):
+        """A stale copy of the pages lacks the newest projects, so the file would lose them."""
+        with open(self.pages.out(), "w", encoding="utf-8") as fh:
+            fh.write('{\n  "/capstone/fake-test-a/": "fake-test-a-group",\n  "/capstone/fake-test-x/": "fake-test-x-group",\n'
+                     '  "/capstone/fake-test-y/": "fake-test-y-group"\n}\n')
+        before = self.pages.read_out()
+        code, _, err = run(self.pages)
+        self.assertEqual(code, 2)
+        self.assertIn("would remove 2 of the 3 projects", err)
+        self.assertIn("--allow-removals", err)
+        self.assertEqual(self.pages.read_out(), before, "nothing is written")
+        self.assertEqual(run(self.pages, "--check")[0], 1, "--check still reports the differences")
+        self.assertEqual(run(self.pages, "--allow-removals")[0], 0)
+        self.assertEqual(json.loads(self.pages.read_out()), {"/capstone/fake-test-a/": "fake-test-a-group"})
+
+    def test_removing_a_project_or_a_minority_of_them_needs_no_flag(self):
+        with open(self.pages.out(), "w", encoding="utf-8") as fh:
+            fh.write('{\n  "/capstone/fake-test-a/": "fake-test-a-group",\n  "/capstone/fake-test-x/": "fake-test-x-group"\n}\n')
+        code, out, _ = run(self.pages)  # 1 of 2 goes: exactly half, not more
+        self.assertEqual(code, 0)
+        self.assertIn("remove  /capstone/fake-test-x/", out)
+
     def test_an_error_writes_nothing_and_exits_with_2(self):
         with open(self.pages.out(), "w", encoding="utf-8") as fh:
             fh.write("{}\n")

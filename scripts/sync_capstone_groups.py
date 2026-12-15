@@ -12,6 +12,12 @@ Only the sources are read: _projects/systems/capstone/posts/**.md. The copies un
   python3 scripts/sync_capstone_groups.py --pages ../pages            rewrite the file
   python3 scripts/sync_capstone_groups.py --pages ../pages --check    change nothing; exit 1 if the file is out of date
 
+--pages must be an up-to-date copy of the Pages repository: a stale one lacks the newest projects, and the file would
+lose them. So a rewrite that would remove more than half of the projects in the file is refused unless you pass
+--allow-removals. (git fetch, then export what is needed without touching your working tree:
+git -C ../pages archive upstream/main _projects/systems/capstone/posts | tar -x -C /tmp/pages_src, and use
+--pages /tmp/pages_src.)
+
 Run it when a project page is added, renamed, or given or changed its team_group, and commit the result. --check is
 for a reviewer or a CI step: it names every project that has to be added, removed or changed.
 
@@ -112,6 +118,7 @@ def main(argv=None):
     parser.add_argument("--pages", required=True, help="a checkout of the Pages repository")
     parser.add_argument("--out", default=DEFAULT_OUT, help="the file to write (default: the one Spring reads)")
     parser.add_argument("--check", action="store_true", help="change nothing; exit 1 if the file is out of date")
+    parser.add_argument("--allow-removals", action="store_true", help="write even when more than half of the projects in the file would go")
     args = parser.parse_args(argv)
     try:
         pairs = read_pairs(args.pages)
@@ -131,6 +138,12 @@ def main(argv=None):
         for line in differences(current, pairs):
             print("  " + line)
         return 1
+    old = json.loads(current) if current.strip() else {}
+    gone = sorted(set(old) - set(pairs))
+    if len(gone) * 2 > len(old) and not args.allow_removals:
+        print(f"capstone_groups.json not written: it would remove {len(gone)} of the {len(old)} projects in the file. "
+              "Is --pages an up-to-date copy of the Pages repository? Pass --allow-removals if that is really what you want.", file=sys.stderr)
+        return 2
     with open(args.out, "w", encoding="utf-8") as fh:
         fh.write(wanted)
     print(f"wrote {os.path.relpath(args.out, REPO)}: {len(pairs)} projects")
