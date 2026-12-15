@@ -201,6 +201,25 @@ class RunningTheScript(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("remove  /capstone/fake-test-x/", out)
 
+    def test_a_file_that_is_not_valid_json_is_reported_and_then_rewritten_not_a_crash(self):
+        """For example a hand edit that left a trailing comma."""
+        with open(self.pages.out(), "w", encoding="utf-8") as fh:
+            fh.write('{\n  "/capstone/fake-test-a/": "fake-test-a-group",\n  \n}\n')
+        code, out, err = run(self.pages, "--check")
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("not valid JSON", out)
+        self.assertIn("add     /capstone/fake-test-a/ -> fake-test-a-group", out)
+        code, out, _ = run(self.pages)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(self.pages.read_out()), {"/capstone/fake-test-a/": "fake-test-a-group"})
+
+    def test_a_file_that_is_not_an_object_is_treated_the_same_way(self):
+        with open(self.pages.out(), "w", encoding="utf-8") as fh:
+            fh.write("[1, 2]\n")
+        code, out, _ = run(self.pages, "--check")
+        self.assertEqual(code, 1)
+        self.assertIn("not one object", out)
+
     def test_an_error_writes_nothing_and_exits_with_2(self):
         with open(self.pages.out(), "w", encoding="utf-8") as fh:
             fh.write("{}\n")

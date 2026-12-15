@@ -102,9 +102,24 @@ def render(pairs):
     return "{\n" + ",\n".join(f"  {json.dumps(key)}: {json.dumps(pairs[key])}" for key in sorted(pairs)) + "\n}\n"
 
 
+def parse_current(text):
+    """(the projects in the file's text, None) or ({}, why it can't be read). A file that isn't valid JSON is out of date."""
+    if not text.strip():
+        return {}, None
+    try:
+        loaded = json.loads(text)
+    except json.JSONDecodeError as error:
+        return {}, f"the file is not valid JSON ({error}); the script writes it afresh"
+    if not isinstance(loaded, dict):
+        return {}, "the file is not one object of permalinks and group names; the script writes it afresh"
+    return loaded, None
+
+
 def differences(current, wanted):
     """What has to change in the file, one line each."""
-    old = json.loads(current) if current.strip() else {}
+    old, unreadable = parse_current(current)
+    if unreadable:
+        return [unreadable] + [f"add     {key} -> {wanted[key]}" for key in sorted(wanted)]
     out = [f"add     {key} -> {wanted[key]}" for key in sorted(set(wanted) - set(old))]
     out += [f"remove  {key} (was {old[key]})" for key in sorted(set(old) - set(wanted))]
     out += [f"change  {key}: {old[key]} -> {wanted[key]}" for key in sorted(set(old) & set(wanted)) if old[key] != wanted[key]]
@@ -138,7 +153,7 @@ def main(argv=None):
         for line in differences(current, pairs):
             print("  " + line)
         return 1
-    old = json.loads(current) if current.strip() else {}
+    old, _unreadable = parse_current(current)
     gone = sorted(set(old) - set(pairs))
     if len(gone) * 2 > len(old) and not args.allow_removals:
         print(f"capstone_groups.json not written: it would remove {len(gone)} of the {len(old)} projects in the file. "
