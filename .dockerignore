@@ -1,0 +1,9 @@
+# Keep runtime data and build output out of the Docker build context.
+# volumes/ is mounted into the container at runtime, so the image never needs it;
+# copying it once put 4.7 GB of database backups into an image and filled the disk.
+volumes/
+backups/
+target/
+venv/
+/sqlite.db
+*.log
