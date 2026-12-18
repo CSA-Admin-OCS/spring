@@ -132,9 +132,9 @@ public class SecurityConfig {
                         // All other /api/person/** and /api/people/** operations handled by default rule
                         // ======================================================
 
-                        // ========== API ENDPOINTS (REQUIRE AT LEAST USER) ==========
-                        // Previously public endpoints now require authenticated roles
-                        .requestMatchers("/api/jokes/**").hasAnyAuthority("ROLE_USER", "ROLE_ADMIN", "ROLE_TEACHER", "ROLE_STUDENT")
+                        // ========== PUBLIC API ENDPOINTS ==========
+                        // Jokes is the public demo and smoke-test API: list, like and jeer need no account
+                        .requestMatchers("/api/jokes/**").permitAll()
                         // Pause Menu: reading is public; saving a score needs a signed-in account; deleting is Admin only
                         .requestMatchers(HttpMethod.POST,
                                 "/api/pausemenu/score", "/api/pausemenu/score/",
@@ -339,6 +339,7 @@ public class SecurityConfig {
         policy.put("GET /api/toolchain/terminal", "permitAll");
         policy.put("GET /api/toolchain/sessions/*/next", "permitAll");
         policy.put("POST /api/toolchain/sessions/*/results", "permitAll");
+        policy.put("/api/jokes/**", "permitAll");
         policy.put("DELETE /api/pausemenu/**", "ROLE_ADMIN");
         policy.put("/api/pausemenu/**", "permitAll");
         policy.put("/api/leaderboard/**", "permitAll");
