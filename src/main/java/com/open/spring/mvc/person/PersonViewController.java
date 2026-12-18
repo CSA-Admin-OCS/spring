@@ -67,6 +67,9 @@ public class PersonViewController {
     @Value("${person.default-password}")
     private String defaultPassword;
 
+    @Value("${github.api.base-url}")
+    private String githubApiBaseUrl;
+
     @Value("${pages.site.url:https://pages.opencodingsociety.com}")
     private String pagesSiteUrl;
 
@@ -826,7 +829,7 @@ public class PersonViewController {
             return new ResponseEntity<Object>(body,responseHeaders,HttpStatus.OK);
         }
         else{
-            if(HttpSender.verifyGithub(personVerificationBody.getUid())==true){
+            if(HttpSender.verifyGithub(githubApiBaseUrl, personVerificationBody.getUid())==true){
                 HttpHeaders responseHeaders = new HttpHeaders();
                 responseHeaders.setContentType(MediaType.APPLICATION_JSON);
                 String body = "{\"state\":1}"; //1 == success

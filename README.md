@@ -202,6 +202,8 @@ GROQ_API_KEY=your-groq-key-here
 # Keys/Tokens (required only for the corresponding features)
 # GitHub Reference Points
 GITHUB_API_TOKEN=your-github-token-here
+# Set only to change the default GitHub API (github.api.base-url in application.properties)
+# GITHUB_API_BASE_URL=your-github-api-base-url
 GIST_TOKEN=your-github-gist-token-here
 GIST_TOKEN_ENCRYPTION_KEY=your-encryption-token
 # Personal AI key storage: permanent Base64-encoded 32-byte key

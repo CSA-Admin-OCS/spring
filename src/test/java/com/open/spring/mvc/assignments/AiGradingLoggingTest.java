@@ -1,5 +1,6 @@
 package com.open.spring.mvc.assignments;
 
+import com.open.spring.system.ApplicationProperties;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -88,7 +89,7 @@ class AiGradingLoggingTest {
     @Test void invalidOutputExplainsRejectedFieldsWithoutLoggingStudentContent() throws Exception {
         var provider = new AiTestProvider();
         provider.reply("{\"score\":0.8,\"feedback\":\"PRIVATE_FEEDBACK\"}");
-        var grader = new AssignmentAiGradingService(new ObjectMapper(), mock(FileHandler.class), provider.router, "https://api.github.com", "", "");
+        var grader = new AssignmentAiGradingService(new ObjectMapper(), mock(FileHandler.class), provider.router, ApplicationProperties.get("github.api.base-url"), "", "");
         var submission = submission(152L, assignment(1L, "test")); submission.setSubmitter(student(1L, "alice"));
         submission.setContent(Map.of("type", "text", "text", "PRIVATE_SUBMISSION"));
         MDC.put("aiSubmissionId", "previous-context");
@@ -103,7 +104,7 @@ class AiGradingLoggingTest {
     @Test void unexpectedExceptionLogsOnlyTypeAndRestoresThreadContext() {
         var provider = new AiTestProvider();
         provider.fail(new IllegalStateException("PRIVATE_ERROR_MESSAGE"));
-        var grader = new AssignmentAiGradingService(new ObjectMapper(), mock(FileHandler.class), provider.router, "https://api.github.com", "", "");
+        var grader = new AssignmentAiGradingService(new ObjectMapper(), mock(FileHandler.class), provider.router, ApplicationProperties.get("github.api.base-url"), "", "");
         var submission = submission(152L, assignment(1L, "test")); submission.setSubmitter(student(1L, "alice"));
         submission.setContent(Map.of("type", "text", "text", "PRIVATE_SUBMISSION"));
         try (var logs = new Capture(AssignmentAiGradingService.class)) {

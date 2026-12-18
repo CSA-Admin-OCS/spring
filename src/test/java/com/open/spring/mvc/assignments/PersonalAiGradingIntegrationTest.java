@@ -1,5 +1,6 @@
 package com.open.spring.mvc.assignments;
 
+import com.open.spring.system.ApplicationProperties;
 import java.util.Map;
 import java.util.List;
 import java.util.Optional;
@@ -21,7 +22,7 @@ import static org.mockito.Mockito.*;
 class PersonalAiGradingIntegrationTest {
     private final AiTestProvider provider = new AiTestProvider();
     private final AssignmentAiGradingService grader = new AssignmentAiGradingService(
-        new ObjectMapper(), mock(FileHandler.class), provider.router, "https://api.github.com", "", "");
+        new ObjectMapper(), mock(FileHandler.class), provider.router, ApplicationProperties.get("github.api.base-url"), "", "");
 
     @Test void personalKeyRoutingPreservesUpstreamWeightedInstructionsAndCalculation() throws Exception {
         Person author = student(1L, "alice");

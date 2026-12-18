@@ -102,7 +102,7 @@ public class AssignmentAiGradingService {
             ObjectMapper objectMapper,
             FileHandler fileHandler,
             AiGradingRouter aiRouter,
-            @Value("${github.api.base-url:https://api.github.com}") String githubApiBaseUrl,
+            @Value("${github.api.base-url}") String githubApiBaseUrl,
             @Value("${github.api.token:}") String githubApiToken,
             @Value("${gist.token:}") String gistToken) {
         this.objectMapper = objectMapper;
