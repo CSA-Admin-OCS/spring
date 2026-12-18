@@ -22,11 +22,10 @@ import org.springframework.stereotype.Service;
 public class AiProviderClient {
     private static final Logger logger = LoggerFactory.getLogger(AiProviderClient.class);
     private static final Duration TIMEOUT = Duration.ofSeconds(15);
-    private static final String FALLBACK_GEMINI_RUBRIC_URL =
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent";
     private final ObjectMapper mapper;
     private final HttpClient http;
     private final String geminiUrl;
+    private final String geminiRubricFallbackUrl;
     private final String groqModel;
     private final String geminiModelsUrl;
     private final String groqModelsUrl;
@@ -34,11 +33,16 @@ public class AiProviderClient {
 
     @Autowired
     public AiProviderClient(ObjectMapper mapper,
-            @Value("${gemini.api.url:https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent}") String geminiUrl,
-            @Value("${groq.grading-model:${GROQ_GRADING_MODEL:llama-3.1-8b-instant}}") String groqModel,
-            @Value("${groq.api.url:${GROQ_SERVER:https://api.groq.com/openai/v1/chat/completions}}") String groqChatUrl) {
+            @Value("${gemini.api.url}") String geminiUrl,
+            @Value("${groq.grading-model}") String groqModel,
+            @Value("${groq.api.url}") String groqChatUrl,
+            @Value("${gemini.api.rubric-fallback-url}") String geminiRubricFallbackUrl) {
         this(mapper, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build(), geminiUrl,
-            groqModel, "https://generativelanguage.googleapis.com/v1beta/models", null, groqChatUrl);
+            groqModel, null, null, groqChatUrl, geminiRubricFallbackUrl);
+    }
+    /** A client with no alternate Gemini rubric model, for callers that point at their own endpoints. */
+    public AiProviderClient(ObjectMapper mapper, String geminiUrl, String groqModel, String groqChatUrl) {
+        this(mapper, geminiUrl, groqModel, groqChatUrl, "");
     }
     AiProviderClient(ObjectMapper mapper, HttpClient http, String geminiUrl, String groqModel,
             String geminiModelsUrl, String groqBaseUrl) {
@@ -47,14 +51,32 @@ public class AiProviderClient {
     }
     AiProviderClient(ObjectMapper mapper, HttpClient http, String geminiUrl, String groqModel,
             String geminiModelsUrl, String groqModelsUrl, String groqChatUrl) {
+        this(mapper, http, geminiUrl, groqModel, geminiModelsUrl, groqModelsUrl, groqChatUrl, "");
+    }
+    /** A null models URL is derived as /models under the API base of the matching generation URL. */
+    AiProviderClient(ObjectMapper mapper, HttpClient http, String geminiUrl, String groqModel,
+            String geminiModelsUrl, String groqModelsUrl, String groqChatUrl, String geminiRubricFallbackUrl) {
         this.mapper = mapper;
         this.http = http;
         this.geminiUrl = endpoint(AiProvider.gemini, geminiUrl);
-        this.geminiModelsUrl = geminiModelsUrl;
+        this.geminiModelsUrl = modelsUrl(geminiModelsUrl, this.geminiUrl);
+        this.geminiRubricFallbackUrl = geminiRubricFallbackUrl != null
+                && AiHouseSettingsRepository.isHttpUrl(geminiRubricFallbackUrl) ? geminiRubricFallbackUrl.trim() : "";
         this.groqModel = groqModel;
         this.groqChatUrl = endpoint(AiProvider.groq, groqChatUrl);
-        this.groqModelsUrl = groqModelsUrl == null && !this.groqChatUrl.isBlank()
-                ? URI.create(this.groqChatUrl).resolve("../models").toString() : groqModelsUrl;
+        this.groqModelsUrl = modelsUrl(groqModelsUrl, this.groqChatUrl);
+    }
+
+    private static String modelsUrl(String configured, String generationUrl) {
+        if (configured != null || generationUrl.isBlank()) return configured;
+        return URI.create(generationUrl).resolve("../models").toString();
+    }
+
+    private static boolean sameServer(String a, String b) {
+        URI first = URI.create(a), second = URI.create(b);
+        return first.getScheme().equalsIgnoreCase(second.getScheme())
+            && first.getHost() != null && first.getHost().equalsIgnoreCase(second.getHost())
+            && first.getPort() == second.getPort();
     }
 
     private static String endpoint(AiProvider provider, String url) {
@@ -93,10 +115,10 @@ public class AiProviderClient {
             return geminiAnswer(send(provider, key, geminiUrl, body, prompt.timeout()));
         } catch (AiProviderFailure e) {
             if (!rubric || !e.isOperational() || e.getHttpStatus() != 404
-                    || !geminiUrl.startsWith("https://generativelanguage.googleapis.com/")
-                    || FALLBACK_GEMINI_RUBRIC_URL.equals(geminiUrl)) throw e;
+                    || geminiRubricFallbackUrl.isBlank() || geminiRubricFallbackUrl.equals(geminiUrl)
+                    || !sameServer(geminiUrl, geminiRubricFallbackUrl)) throw e;
             logger.warn("Gemini rubric model returned HTTP 404; trying the alternate Gemini model");
-            return geminiAnswer(send(provider, key, FALLBACK_GEMINI_RUBRIC_URL, body, prompt.timeout()));
+            return geminiAnswer(send(provider, key, geminiRubricFallbackUrl, body, prompt.timeout()));
         }
     }
 

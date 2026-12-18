@@ -186,9 +186,9 @@ MY_EMAIL=jmort1021@gmail.com
 jwt.cookie.secure=false
 jwt.cookie.same-site=Lax
 
-# Reference Points (optional - defaults exist in application.properties)
-# GEMINI_API_URL=https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent
-# GROQ_SERVER=https://api.groq.com/openai/v1/chat/completions
+# Reference Points (optional): set only to change the defaults in application.properties
+# GEMINI_API_URL=your-gemini-generate-url
+# GROQ_SERVER=your-groq-chat-completions-url
 # PAGES_BOT_UID=pages-bot
 # PAGES_BOT_EMAIL=pages-bot@example.com
 
@@ -196,9 +196,8 @@ jwt.cookie.same-site=Lax
 GEMINI_API_KEY=your-gemini-api-key-here
 # Final system grading fallback; personal Groq keys do not require this key
 GROQ_API_KEY=your-groq-key-here
-# Model ID available to your Groq accounts, used by personal and system requests
-# Optional override; this is also the application.properties default
-# GROQ_GRADING_MODEL=llama-3.1-8b-instant
+# Set only to change the default Groq model (groq.grading-model in application.properties)
+# GROQ_GRADING_MODEL=your-groq-model-id
 
 # Keys/Tokens (required only for the corresponding features)
 # GitHub Reference Points
@@ -263,13 +262,13 @@ PUSH_VAPID_SUBJECT=mailto:admin@opencodingsociety.com
   or unavailable storage disables personal-key access; it does **not** prevent submission
   uploads or grading with configured system keys. If grading fails, the submission stays
   saved for manual review.
-- `GROQ_GRADING_MODEL` selects the model for both personal and shared Groq requests.
-  It defaults to `llama-3.1-8b-instant` when omitted. Use a supported model ID with access
-  and quota for the intended accounts. Setting it explicitly blank disables Groq generation
-  and personal Groq connections.
-- `GROQ_SERVER` configures the Groq chat-completions URL; key validation uses the `/models`
-  endpoint under the same API base. `GEMINI_API_URL` likewise applies to personal and
-  system Gemini generation.
+- `GROQ_GRADING_MODEL` changes the model for both personal and shared Groq requests. Set it
+  only to change the default model, `groq.grading-model` in `application.properties`. Use a
+  supported model ID with access and quota for the intended accounts. Setting it explicitly
+  blank disables Groq generation and personal Groq connections.
+- `GROQ_SERVER` and `GEMINI_API_URL` change the Groq and Gemini endpoints (`groq.api.url`,
+  `gemini.api.url`) for personal and system requests; set them only to change the defaults in
+  `application.properties`. Key validation for each uses `/models` under the same API base.
 - After deployment/restart, an authenticated `GET /api/ai-connections` should report
   `available: true` and `modelConfigured: true` for the intended providers. This confirms
   local configuration/storage readiness, not live model access or quota.

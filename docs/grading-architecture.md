@@ -242,8 +242,8 @@ clicked **Run queue now** or **Run night pass now**. Neither batch reads anyone'
 Missing or disabled options and duplicate credentials are skipped. Bad keys, depleted credits
 (402), rate limits, timeouts, capacity limits, truncated answers and invalid assessments
 advance to the next option. Explicit safety refusals and interruptions stop the request.
-Rubrics use plain text, not grading JSON; a missing Google rubric model (404) still gets the
-alternate Gemini model. The caller validates each answer, including each house model's
+Rubrics use plain text, not grading JSON; a rubric model that returns 404 still gets one try
+of the alternate Gemini model (`gemini.api.rubric-fallback-url`, same server only). The caller validates each answer, including each house model's
 answer, before any grade write. Retries share the original revision and cannot displace a
 manual override. If every option fails, the submission stays saved.
 

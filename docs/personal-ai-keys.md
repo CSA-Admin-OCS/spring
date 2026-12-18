@@ -117,11 +117,12 @@ Configure these in the environment of the Spring process, or its ignored `.env`:
 | `AI_KEY_ENCRYPTION_KEY` | Stable Base64-encoded 32-byte key for stored personal keys and a house key saved in the UI |
 | `AI_HOUSE_PRESET` / `AI_HOUSE_MODELS` | `OCS_INTELLIGENCE` and `primary,backup` model IDs (backup optional). Admin settings under **AI queue → Night grading** take precedence. A primary model is required. |
 | `AI_HOUSE_API_KEY` / `AI_HOUSE_TIMEOUT_SECONDS` | House credential if required by the server; background timeout per request (default 900 seconds) |
-| `GROQ_GRADING_MODEL` | Defaults to `llama-3.1-8b-instant` for personal and system Groq requests; override with an available, school-approved model supporting JSON output. Explicitly blank disables Groq. |
+| `GROQ_GRADING_MODEL` | Changes the model for personal and system Groq requests; the default model is `groq.grading-model` in `src/main/resources/application.properties`. Override only with an available, school-approved model supporting JSON output. Explicitly blank disables Groq. |
 | `GROQ_API_KEY` | Optional system Groq credential, last in both orders |
-| `GROQ_SERVER` / `groq.api.url` | Groq chat-completions endpoint for personal and system requests; defaults to `https://api.groq.com/openai/v1/chat/completions` |
+| `GROQ_SERVER` / `groq.api.url` | Groq chat-completions endpoint for personal and system requests; default in `application.properties` |
 | `GEMINI_API_KEY` / `gemini.api.key` | Optional system Gemini credential, after the house model |
-| `GEMINI_API_URL` / `gemini.api.url` | Model endpoint for personal and system Gemini requests |
+| `GEMINI_API_URL` / `gemini.api.url` | Model endpoint for personal and system Gemini requests; default in `application.properties` |
+| `GEMINI_RUBRIC_FALLBACK_URL` / `gemini.api.rubric-fallback-url` | Alternate model tried once when a rubric request gets HTTP 404, only on the same server as `gemini.api.url`; default in `application.properties` |
 
 Check `GEMINI_API_URL` in the local `.env` as well: it overrides the model default
 in `application.properties`. A valid key can pass the `/models` connection check but
@@ -153,18 +154,18 @@ then deploy the backend before Pages. No frontend secrets or Flask changes are r
    securely as a single Base64 value, use the same value on every Spring instance, and
    retain it across releases. Do not paste it into a PR or logs. Back it up separately
    from the database; loss or replacement requires users to reconnect their AI keys.
-3. Groq grading defaults to `llama-3.1-8b-instant`. Optionally set
-   `GROQ_GRADING_MODEL=llama-3.1-8b-instant` explicitly, or choose another model available
-   to the intended accounts. This is a model ID, not a secret. An explicitly blank value
+3. For the default Groq model, see `groq.grading-model` in
+   `src/main/resources/application.properties`. Leave `GROQ_GRADING_MODEL` unset to use it,
+   or set it to another model available to the intended accounts. This is a model ID, not a secret. An explicitly blank value
    skips both personal and system Groq grading and disables Groq connection controls.
 4. Optionally configure `GROQ_API_KEY` for the final system fallback. Personal Groq keys
    do not require a system Groq key. Retain the existing `gemini.api.key` system setting
    (normally supplied by `GEMINI_API_KEY`) and verify `gemini.api.url`/`GEMINI_API_URL`
    targets an available model. Personal Gemini also uses that configured endpoint.
    Provider billing, model access, and quota must be valid independently of OCS settings.
-   `GROQ_SERVER` (Spring property `groq.api.url`) defaults to
-   `https://api.groq.com/openai/v1/chat/completions` for both personal and system requests;
-   metadata validation uses `/models` under that same API base.
+   `GROQ_SERVER` (Spring property `groq.api.url`) sets the endpoint for both personal and
+   system Groq requests; its default is in `application.properties`. Key validation for
+   Groq and Gemini uses `/models` under the same API base as the configured endpoint.
 5. Preserve the existing database and `GIST_TOKEN_ENCRYPTION_KEY`. Take a secure native
    database backup; ensure Spring can create `ai_connections` at startup. No database
    reset, manual schema replacement, JWT-secret change, Pages-bot change, or Flask update

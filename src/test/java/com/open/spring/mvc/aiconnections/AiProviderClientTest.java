@@ -196,6 +196,30 @@ class AiProviderClientTest {
             "https://example.test/models", "https://example.test/groq");
         assertFalse(unconfigured.isConfigured(AiProvider.groq)); assertTrue(unconfigured.isConfigured(AiProvider.gemini));
     }
+    private AiProviderClient withRubricFallback(String fallbackUrl) {
+        return new AiProviderClient(new ObjectMapper(), http, "https://example.test/v1/models/a:generateContent",
+            "test-model", "https://example.test/v1/models", "https://example.test/groq/models",
+            "https://example.test/groq/chat/completions", fallbackUrl);
+    }
+    @Test void rubric404TriesTheConfiguredAlternateGeminiModelOnTheSameServer() throws Exception {
+        when(response.statusCode()).thenReturn(404, 200);
+        when(response.body()).thenReturn("{\"error\":{\"code\":404,\"status\":\"NOT_FOUND\"}}",
+            "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"rubric\"}]}}]}");
+        var client = withRubricFallback("https://example.test/v1/models/b:generateContent");
+        assertEquals("rubric", client.generate(AiProvider.gemini, "key", AiPrompt.rubric("prompt")));
+        var requests = org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
+        verify(http, times(2)).send(requests.capture(), any());
+        assertEquals("https://example.test/v1/models/b:generateContent",
+            requests.getAllValues().get(1).uri().toString());
+    }
+    @Test void rubric404NeverSendsTheKeyToAnAlternateModelOnAnotherServer() throws Exception {
+        when(response.statusCode()).thenReturn(404);
+        when(response.body()).thenReturn("{\"error\":{\"code\":404,\"status\":\"NOT_FOUND\"}}");
+        var client = withRubricFallback("https://elsewhere.test/v1/models/b:generateContent");
+        assertEquals(404, assertThrows(AiProviderFailure.class,
+            () -> client.generate(AiProvider.gemini, "key", AiPrompt.rubric("prompt"))).getHttpStatus());
+        verify(http, times(1)).send(any(HttpRequest.class), any());
+    }
     @Test void groqBudgetsGrowThenCompressWithoutChangingTheGradingPrompt() throws Exception {
         when(response.body()).thenReturn("{\"choices\":[{\"message\":{\"content\":\"result\"},\"finish_reason\":\"stop\"}]}");
         client.generate(AiProvider.groq, "key", AiPrompt.grading("unchanged prompt", 2));
