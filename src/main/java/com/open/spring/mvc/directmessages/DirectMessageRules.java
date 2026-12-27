@@ -28,7 +28,7 @@ final class DirectMessageRules {
         if ((body == null || body.isBlank()) && !hasImage) {
             throw new IllegalArgumentException("body is required");
         }
-        if (text.length() > DirectMessageService.MAX_BODY_LENGTH) {
+        if (text.length() > DirectMessageLimits.MAX_BODY_LENGTH) {
             throw new IllegalArgumentException("body is too long");
         }
         if (CallRecord.isIn(text)) {
@@ -43,7 +43,7 @@ final class DirectMessageRules {
             throw new IllegalArgumentException("body is required");
         }
         String text = body.trim();
-        if (text.length() > DirectMessageService.MAX_BODY_LENGTH) {
+        if (text.length() > DirectMessageLimits.MAX_BODY_LENGTH) {
             throw new IllegalArgumentException("body is too long");
         }
         return text;

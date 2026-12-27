@@ -27,12 +27,6 @@ public class DirectMessageService {
     public static final String DM_TOPIC_PREFIX = "/topic/dm/";
     /** Typing and read frames go to the conversation's topic plus this; DirectMessageTopicGuard allows it. */
     public static final String STATUS_TOPIC_SUFFIX = "/status";
-    public static final int MAX_BODY_LENGTH = 2000; // matches @Column(length = 2000) on DirectMessage.body
-    public static final int MIN_SEARCH_LENGTH = 2;
-    public static final int MAX_SEARCH_LENGTH = 100;
-    public static final int MAX_SEARCH_RESULTS = 50;
-    /** Typing signals: at most one per person per conversation in this window. */
-    public static final long TYPING_THROTTLE_MILLIS = 2000;
 
     private final DirectMessageConversationService conversationService;
     private final DirectMessageMessageService messageService;

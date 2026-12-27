@@ -47,7 +47,6 @@ public class DirectMessageTopicGuard implements ChannelInterceptor {
     /** Spring's default user destination prefix; WebSocketBrokerConfig doesn't change it. */
     private static final String USER_DESTINATION_PREFIX = "/user/";
     private static final String NO_USER_DESTINATIONS = "user destinations are not used on this socket";
-    private static final int LOGGED_DESTINATION_LENGTH = 200;
 
     private final DirectMessageConversationJpaRepository conversationRepository;
 
@@ -142,6 +141,8 @@ public class DirectMessageTopicGuard implements ChannelInterceptor {
     /** A client picks the destination, so keep it to one short log line. */
     private static String forLog(String destination) {
         String oneLine = destination.replaceAll("\\p{Cntrl}", "?");
-        return oneLine.length() <= LOGGED_DESTINATION_LENGTH ? oneLine : oneLine.substring(0, LOGGED_DESTINATION_LENGTH) + "...";
+        return oneLine.length() <= DirectMessageLimits.LOGGED_DESTINATION_LENGTH
+                ? oneLine
+                : oneLine.substring(0, DirectMessageLimits.LOGGED_DESTINATION_LENGTH) + "...";
     }
 }

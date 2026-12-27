@@ -45,7 +45,7 @@ class DirectMessageRulesTest {
     @Test
     void newMessageRejectsTooLongTextAndCallRecords() {
         assertThrows(IllegalArgumentException.class,
-                () -> DirectMessageRules.validNewMessage("x".repeat(DirectMessageService.MAX_BODY_LENGTH + 1), null));
+                () -> DirectMessageRules.validNewMessage("x".repeat(DirectMessageLimits.MAX_BODY_LENGTH + 1), null));
         assertThrows(IllegalArgumentException.class,
                 () -> DirectMessageRules.validNewMessage("hi [[call:started|1|DM|2]]", null));
     }
@@ -56,7 +56,7 @@ class DirectMessageRulesTest {
         assertThrows(IllegalArgumentException.class, () -> DirectMessageRules.validTextBody(null));
         assertThrows(IllegalArgumentException.class, () -> DirectMessageRules.validTextBody("   "));
         assertThrows(IllegalArgumentException.class,
-                () -> DirectMessageRules.validTextBody("x".repeat(DirectMessageService.MAX_BODY_LENGTH + 1)));
+                () -> DirectMessageRules.validTextBody("x".repeat(DirectMessageLimits.MAX_BODY_LENGTH + 1)));
     }
 
     @Test

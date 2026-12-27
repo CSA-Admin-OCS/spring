@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.regex.Pattern;
 
-import com.open.spring.mvc.directmessages.DirectMessageService;
+import com.open.spring.mvc.directmessages.DirectMessageLimits;
 
 /**
  * A call's start or end as a message in its chat (CallRecords writes them). Like a reply's
@@ -24,7 +24,7 @@ import com.open.spring.mvc.directmessages.DirectMessageService;
 public final class CallRecord {
 
     /** The longest record: a DM's body holds no more (DirectMessage.body is varchar 2000). */
-    static final int MAX_LENGTH = DirectMessageService.MAX_BODY_LENGTH;
+    static final int MAX_LENGTH = DirectMessageLimits.MAX_BODY_LENGTH;
 
     private static final String START = "[[call:";
     private static final Pattern WHOLE_RECORD = Pattern.compile("^\\s*\\[\\[call:[^\\[\\]]*\\]\\]\\s*$");

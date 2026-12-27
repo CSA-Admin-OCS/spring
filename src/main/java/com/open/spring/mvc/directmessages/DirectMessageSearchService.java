@@ -13,9 +13,6 @@ import com.open.spring.mvc.person.Person;
  */
 final class DirectMessageSearchService {
 
-    /** How many database matches one search reads before checking their plain text. */
-    private static final int SEARCH_CANDIDATE_LIMIT = 200;
-
     private final DirectMessageJpaRepository messageRepository;
 
     DirectMessageSearchService(DirectMessageJpaRepository messageRepository) {
@@ -24,16 +21,16 @@ final class DirectMessageSearchService {
 
     List<DirectMessageService.SearchHit> search(Person person, String query, Long conversationId) {
         String term = query == null ? "" : query.trim();
-        if (term.length() < DirectMessageService.MIN_SEARCH_LENGTH) {
+        if (term.length() < DirectMessageLimits.MIN_SEARCH_LENGTH) {
             throw new IllegalArgumentException(
-                    "query needs at least " + DirectMessageService.MIN_SEARCH_LENGTH + " characters");
+                    "query needs at least " + DirectMessageLimits.MIN_SEARCH_LENGTH + " characters");
         }
-        if (term.length() > DirectMessageService.MAX_SEARCH_LENGTH) {
+        if (term.length() > DirectMessageLimits.MAX_SEARCH_LENGTH) {
             throw new IllegalArgumentException("query is too long");
         }
 
         String pattern = DirectMessageSearchText.likePattern(term);
-        PageRequest page = PageRequest.of(0, SEARCH_CANDIDATE_LIMIT);
+        PageRequest page = PageRequest.of(0, DirectMessageLimits.SEARCH_CANDIDATE_LIMIT);
         List<DirectMessage> candidates = conversationId == null
                 ? messageRepository.findSearchCandidates(person, pattern, page)
                 : messageRepository.findSearchCandidatesInConversation(person, conversationId, pattern, page);
@@ -52,7 +49,7 @@ final class DirectMessageSearchService {
                     message.getSender().getName(),
                     message.getSentAt().toString(),
                     excerpt));
-            if (hits.size() == DirectMessageService.MAX_SEARCH_RESULTS) {
+            if (hits.size() == DirectMessageLimits.MAX_SEARCH_RESULTS) {
                 break;
             }
         }
