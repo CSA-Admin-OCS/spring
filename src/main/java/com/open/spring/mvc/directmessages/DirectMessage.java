@@ -41,7 +41,7 @@ public class DirectMessage {
     @JsonIgnore
     private Person sender;
 
-    @Column(length = 2000)
+    @Column(length = DirectMessageLimits.MAX_BODY_LENGTH)
     private String body;
 
     /**

@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
-import com.open.spring.mvc.directmessages.DirectMessageService;
+import com.open.spring.mvc.directmessages.DirectMessageLimits;
 
 class CallRecordTest {
 
@@ -54,7 +54,7 @@ class CallRecordTest {
 
         String record = CallRecord.ended(5L, CallContextType.COURSE, "CSA", STARTED, ENDED, people);
 
-        assertTrue(record.length() <= DirectMessageService.MAX_BODY_LENGTH, "length " + record.length());
+        assertTrue(record.length() <= DirectMessageLimits.MAX_BODY_LENGTH, "length " + record.length());
         List<String> fields = fields(record);
         int listed = fields.get(6).split(",").length;
         assertTrue(listed > 10 && listed < 200, "listed " + listed);

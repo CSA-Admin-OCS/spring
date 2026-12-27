@@ -11,9 +11,6 @@ import org.jsoup.Jsoup;
  */
 final class DirectMessageSearchText {
 
-    /** How many characters of context an excerpt keeps on each side of the match. */
-    static final int EXCERPT_RADIUS = 60;
-
     private static final char LIKE_ESCAPE = '!';
 
     private DirectMessageSearchText() {
@@ -64,8 +61,8 @@ final class DirectMessageSearchText {
         if (match < 0) {
             return "";
         }
-        int start = Math.max(0, match - EXCERPT_RADIUS);
-        int end = Math.min(text.length(), match + query.length() + EXCERPT_RADIUS);
+        int start = Math.max(0, match - DirectMessageLimits.EXCERPT_RADIUS);
+        int end = Math.min(text.length(), match + query.length() + DirectMessageLimits.EXCERPT_RADIUS);
         return (start > 0 ? "..." : "") + text.substring(start, end).trim() + (end < text.length() ? "..." : "");
     }
 }

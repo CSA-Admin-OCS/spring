@@ -295,7 +295,7 @@ class DirectMessageServiceTest {
             () -> service.editMessage(conversation, alice, posted.getId(), "   "));
         assertThrows(IllegalArgumentException.class,
             () -> service.editMessage(conversation, alice, posted.getId(),
-                "x".repeat(DirectMessageService.MAX_BODY_LENGTH + 1)));
+                "x".repeat(DirectMessageLimits.MAX_BODY_LENGTH + 1)));
         assertEquals("hello", savedMessages.get(0).getBody());
     }
 
@@ -404,7 +404,7 @@ class DirectMessageServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.searchMessages(alice, " a "));
         assertThrows(IllegalArgumentException.class, () -> service.searchMessages(alice, null));
         assertThrows(IllegalArgumentException.class,
-            () -> service.searchMessages(alice, "x".repeat(DirectMessageService.MAX_SEARCH_LENGTH + 1)));
+            () -> service.searchMessages(alice, "x".repeat(DirectMessageLimits.MAX_SEARCH_LENGTH + 1)));
     }
 
     @Test

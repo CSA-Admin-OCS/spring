@@ -12,9 +12,6 @@ import com.open.spring.mvc.person.Person;
  */
 final class DirectMessageTypingService {
 
-    private static final long ENTRY_MAX_AGE_MILLIS = 60_000;
-    private static final int PRUNE_THRESHOLD = 1000;
-
     private final DirectMessageEvents events;
     private final ConcurrentHashMap<TypingKey, Long> lastTypingSignal = new ConcurrentHashMap<>();
     private Clock clock = Clock.systemUTC();
@@ -32,7 +29,7 @@ final class DirectMessageTypingService {
         long now = clock.millis();
         boolean[] allowed = {false};
         lastTypingSignal.compute(typingKey(conversation, person), (key, last) -> {
-            if (last == null || now - last >= DirectMessageService.TYPING_THROTTLE_MILLIS) {
+            if (last == null || now - last >= DirectMessageLimits.TYPING_THROTTLE_MILLIS) {
                 allowed[0] = true;
                 return now;
             }
@@ -64,8 +61,8 @@ final class DirectMessageTypingService {
 
     /** Keeps the throttle map from growing forever: drops stale entries once it is large. */
     private void pruneTypingSignals(long now) {
-        if (lastTypingSignal.size() > PRUNE_THRESHOLD) {
-            lastTypingSignal.values().removeIf(last -> now - last > ENTRY_MAX_AGE_MILLIS);
+        if (lastTypingSignal.size() > DirectMessageLimits.TYPING_PRUNE_THRESHOLD) {
+            lastTypingSignal.values().removeIf(last -> now - last > DirectMessageLimits.TYPING_ENTRY_MAX_AGE_MILLIS);
         }
     }
 
