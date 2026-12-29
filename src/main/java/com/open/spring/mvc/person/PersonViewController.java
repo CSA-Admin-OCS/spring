@@ -67,6 +67,9 @@ public class PersonViewController {
     @Value("${person.default-password}")
     private String defaultPassword;
 
+    @Value("${school.student-email-domain}")
+    private String studentEmailDomain;
+
     @Value("${github.api.base-url}")
     private String githubApiBaseUrl;
 
@@ -643,10 +646,11 @@ public class PersonViewController {
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
-    // Matches student emails shaped like "firstnamelastinitial12345@stu.powayusd.com" and
-    // captures the trailing 5 digits, which must match the last 5 digits of the account's sid.
+    // Matches emails shaped like "firstnamelastinitial12345@<domain>" and captures the trailing
+    // 5 digits, which must match the last 5 digits of the account's sid, and the domain, which
+    // must be the school's (school.student-email-domain).
     private static final Pattern SCHOOL_EMAIL_DIGITS_PATTERN =
-        Pattern.compile("^[a-z]+([0-9]{5})@stu\\.powayusd\\.com$");
+        Pattern.compile("^[a-z]+([0-9]{5})@([^@]+)$");
 
     private ResponseEntity<Object> oauthResetDenied(HttpStatus status) {
         HttpHeaders responseHeaders = new HttpHeaders();
@@ -709,7 +713,7 @@ public class PersonViewController {
         }
 
         Matcher matcher = SCHOOL_EMAIL_DIGITS_PATTERN.matcher(verifiedEmail.toLowerCase());
-        if (!matcher.matches()) {
+        if (!matcher.matches() || !matcher.group(2).equalsIgnoreCase(studentEmailDomain.trim())) {
             logger.warn("AUDIT oauth_reset_denied uid={} reason=email_format", personToReset.getUid());
             return oauthResetDenied(HttpStatus.FORBIDDEN);
         }
