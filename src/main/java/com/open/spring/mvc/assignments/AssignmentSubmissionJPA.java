@@ -25,6 +25,10 @@ public interface AssignmentSubmissionJPA extends JpaRepository<AssignmentSubmiss
     List<AssignmentSubmission> findBySubmitterId(Long id);
     List<AssignmentSubmission> findBySubmitter(Submitter submitter);
 
+    /** Which assignments these submitters (people or groups) have handed in, without loading the work. */
+    @Query("SELECT DISTINCT s.assignment.id FROM AssignmentSubmission s WHERE s.submitter.id IN :submitterIds")
+    List<Long> findAssignmentIdsBySubmitterIdIn(@Param("submitterIds") Collection<Long> submitterIds);
+
     // ========== GRADING WRITES ==========
     // The only writes to the content and grading columns; used by SubmissionGradingService.
 
