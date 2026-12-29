@@ -16,10 +16,11 @@ access rule is always "only the people in this conversation".
 | Messages | `DirectMessageMessageService` | History, sending, call records, editing, and soft deletion. |
 | Reactions | `DirectMessageReactionService` | Add/remove reactions and post-commit reaction frames. |
 | Rules | `DirectMessageRules` | Body/image validation, call-record protection, participant matching, deduplication, sender/deleted checks. |
-| Limits | `DirectMessageLimits` | Every DM limit and timing: message length, search limits, typing throttle and cleanup. Add new numbers here. |
+| Settings | `DirectMessageProperties` | What one server may tune, from `dm.*` in `application.properties`, checked at startup: `dm.search-candidate-limit` and `dm.typing-throttle`. |
+| Limits | `DirectMessageLimits` | Constants the database, the Messages page or the code depends on: message length, search lengths and results, typing cleanup. |
 | Read state | `DirectMessageReadTracker` | Read markers, unread summaries, "Seen" markers. |
 | Search | `DirectMessageSearchService` | Search validation, candidate plain-text checks, excerpts. |
-| Typing | `DirectMessageTypingService` | In-memory throttled typing signals and stop signals. |
+| Typing | `DirectMessageTypingService`, `TypingThrottle` | Typing and stop signals. `TypingThrottle` decides which go out, in memory, and group chat uses it too. |
 | Realtime + push | `DirectMessageEvents` | STOMP message/status/reaction frames, after-commit delivery, and phone notifications. |
 | Entities + repositories | `DirectMessage`, `DirectMessageConversation`, `DirectMessageReadState`, their JPA repositories | SQL persistence. Queries fetch conversation participants, message senders, and read-state people eagerly where the API always reads them. |
 | Indexes | `DirectMessageTableInitializer` | Feature-owned startup initializer (like Calls, Help Desk, UI Builder) creating indexes for message history/latest lookups, 1:1 conversation lookup, conversation listing, and unread counts. |

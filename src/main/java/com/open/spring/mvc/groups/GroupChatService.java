@@ -211,7 +211,9 @@ public class GroupChatService {
                     lines.add(MessagesLine.of(objectMapper.readValue(line, GroupChatMessage.class)));
                 } catch (Exception e) {
                     // Left out of the chat, but kept in the file: a save writes it back as it is.
-                    log.warn("Keeping an unreadable message line of group {} as it is: {}", groupName, line, e);
+                    // Neither the line nor the error's text is logged: both can quote the message.
+                    log.warn("Keeping unreadable message line {} of group {} as it is: {}",
+                            lines.size() + 1, groupName, e.getClass().getSimpleName());
                     lines.add(new MessagesLine(null, line));
                 }
             }
@@ -342,7 +344,7 @@ public class GroupChatService {
         try {
             return Base64.getDecoder().decode(base64Data);
         } catch (IllegalArgumentException e) {
-            log.warn("Shared file {} in group {} is not valid base64", path, groupName, e);
+            log.warn("A shared file in group {} is not valid base64", groupName, e);
             return null;
         }
     }
@@ -381,7 +383,7 @@ public class GroupChatService {
             if (!isUnavailable(e)) {
                 throw e;
             }
-            log.warn("Could not check whether {} is shared in group {}", path, groupName, e);
+            log.warn("Could not check whether a file is shared in group {}", groupName, e);
             throw new SharedFileStorageUnavailableException(path, e);
         }
     }
@@ -396,7 +398,7 @@ public class GroupChatService {
         } catch (RuntimeException e) {
             // A write that timed out may still be stored (S3 lost its answer). Sharing it again
             // then gets a 409, which the page handles like any other taken name.
-            log.warn("Could not store {} in group {}", path, groupName, e);
+            log.warn("Could not store a shared file in group {}", groupName, e);
             if (isUnavailable(e)) {
                 throw new SharedFileStorageUnavailableException(path, e);
             }
@@ -468,7 +470,7 @@ public class GroupChatService {
                     Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8)),
                     SHARED_FILES_META, groupName);
         } catch (Exception e) {
-            log.warn("Could not record who shared {} in group {}", filename, groupName, e);
+            log.warn("Could not record who shared a file in group {}", groupName, e);
         }
     }
 

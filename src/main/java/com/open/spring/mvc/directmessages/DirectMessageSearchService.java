@@ -14,9 +14,11 @@ import com.open.spring.mvc.person.Person;
 final class DirectMessageSearchService {
 
     private final DirectMessageJpaRepository messageRepository;
+    private final DirectMessageProperties properties;
 
-    DirectMessageSearchService(DirectMessageJpaRepository messageRepository) {
+    DirectMessageSearchService(DirectMessageJpaRepository messageRepository, DirectMessageProperties properties) {
         this.messageRepository = messageRepository;
+        this.properties = properties;
     }
 
     List<DirectMessageService.SearchHit> search(Person person, String query, Long conversationId) {
@@ -30,7 +32,7 @@ final class DirectMessageSearchService {
         }
 
         String pattern = DirectMessageSearchText.likePattern(term);
-        PageRequest page = PageRequest.of(0, DirectMessageLimits.SEARCH_CANDIDATE_LIMIT);
+        PageRequest page = PageRequest.of(0, properties.getSearchCandidateLimit());
         List<DirectMessage> candidates = conversationId == null
                 ? messageRepository.findSearchCandidates(person, pattern, page)
                 : messageRepository.findSearchCandidatesInConversation(person, conversationId, pattern, page);

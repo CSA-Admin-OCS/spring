@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.open.spring.mvc.directmessages.DirectMessageProperties;
 import com.open.spring.mvc.person.Person;
 
 class GroupChatTypingServiceTest {
@@ -29,7 +31,7 @@ class GroupChatTypingServiceTest {
     @BeforeEach
     void setUp() {
         realtime = mock(GroupChatRealtimeService.class);
-        typing = new GroupChatTypingService(realtime);
+        typing = new GroupChatTypingService(realtime, new DirectMessageProperties());
         now = Instant.parse("2026-12-01T17:00:00Z");
         typing.setClock(new Clock() {
             @Override
@@ -49,6 +51,19 @@ class GroupChatTypingServiceTest {
         });
         alice = person(1L, "Alice Ng");
         bob = person(2L, "Bob Ruiz");
+    }
+
+    @Test
+    void theTypingThrottleSettingAppliesToGroupsToo() {
+        DirectMessageProperties properties = new DirectMessageProperties();
+        properties.setTypingThrottle(Duration.ofSeconds(5));
+        GroupChatTypingService slower = new GroupChatTypingService(realtime, properties);
+        slower.setClock(Clock.fixed(now, ZoneOffset.UTC));
+        assertTrue(slower.started(7L, alice));
+        slower.setClock(Clock.fixed(now.plusMillis(4999), ZoneOffset.UTC));
+        assertFalse(slower.started(7L, alice));
+        slower.setClock(Clock.fixed(now.plusMillis(5000), ZoneOffset.UTC));
+        assertTrue(slower.started(7L, alice));
     }
 
     @Test

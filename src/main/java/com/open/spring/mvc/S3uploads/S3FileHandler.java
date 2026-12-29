@@ -16,7 +16,9 @@ import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.core.ResponseBytes;
+import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -27,6 +29,7 @@ import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -91,7 +94,6 @@ public class S3FileHandler implements FileHandler {
             return null;
         }
         String key = generateKey(uid, filename);
-        System.out.println("S3 Upload: " + key);
 
         try {
             byte[] fileData = Base64.getDecoder().decode(base64Data);
@@ -102,10 +104,11 @@ public class S3FileHandler implements FileHandler {
                     .build();
 
             s3Client.putObject(putOb, RequestBody.fromBytes(fileData));
+            log.debug("S3 upload stored {} bytes", fileData.length);
 
             return filename;
         } catch (Exception e) {
-            e.printStackTrace();
+            logFailure("upload", e);
             return null;
         }
     }
@@ -130,11 +133,10 @@ public class S3FileHandler implements FileHandler {
     @Override
     public String decodeFile(String uid, String filename) {
         if (s3Client == null) {
-            log.warn("S3 download attempted but S3 client is not configured.");
+            log.debug("S3 download attempted but S3 client is not configured.");
             return null;
         }
         String key = generateKey(uid, filename);
-        System.out.println("S3 Download: " + key);
 
         try {
             GetObjectRequest getOb = GetObjectRequest.builder()
@@ -144,11 +146,11 @@ public class S3FileHandler implements FileHandler {
 
             ResponseBytes<GetObjectResponse> objectBytes = s3Client.getObjectAsBytes(getOb);
             byte[] data = objectBytes.asByteArray();
+            log.debug("S3 download read {} bytes", data.length);
 
             return Base64.getEncoder().encodeToString(data);
         } catch (Exception e) {
-            System.err.println("S3 Download Error for key: " + key);
-            e.printStackTrace();
+            logFailure("download", e);
             return null;
         }
     }
@@ -160,7 +162,6 @@ public class S3FileHandler implements FileHandler {
             return false;
         }
         String prefix = uid + "/";
-        System.out.println("S3 Delete Prefix: " + prefix);
 
         try {
             // 1. List objects to delete
@@ -186,9 +187,10 @@ public class S3FileHandler implements FileHandler {
                     .build();
 
             s3Client.deleteObjects(deleteReq);
+            log.debug("S3 delete removed {} files", objectsToDelete.size());
             return true;
         } catch (Exception e) {
-            e.printStackTrace();
+            logFailure("delete", e);
             return false;
         }
     }
@@ -196,7 +198,7 @@ public class S3FileHandler implements FileHandler {
     @Override
     public List<String> listFiles(String prefix) {
         if (s3Client == null) {
-            log.warn("S3 list attempted but S3 client is not configured.");
+            log.debug("S3 list attempted but S3 client is not configured.");
             return new ArrayList<>();
         }
 
@@ -212,7 +214,7 @@ public class S3FileHandler implements FileHandler {
                     .map(s3Object -> s3Object.key())
                     .collect(Collectors.toList());
         } catch (Exception e) {
-            e.printStackTrace();
+            logFailure("list", e);
             return new ArrayList<>();
         }
     }
@@ -221,7 +223,7 @@ public class S3FileHandler implements FileHandler {
     public Map<String, Long> listFileSizes(String prefix) {
         Map<String, Long> sizes = new LinkedHashMap<>();
         if (s3Client == null) {
-            log.warn("S3 list attempted but S3 client is not configured.");
+            log.debug("S3 list attempted but S3 client is not configured.");
             return sizes;
         }
 
@@ -240,7 +242,7 @@ public class S3FileHandler implements FileHandler {
             } while (continuationToken != null);
             return sizes;
         } catch (Exception e) {
-            log.warn("S3 list with sizes failed for prefix {}", prefix, e);
+            logFailure("list", e);
             return new LinkedHashMap<>();
         }
     }
@@ -248,7 +250,7 @@ public class S3FileHandler implements FileHandler {
     @Override
     public boolean fileExists(String uid, String filename) {
         if (s3Client == null) {
-            log.warn("S3 fileExists check attempted but S3 client is not configured.");
+            log.debug("S3 fileExists check attempted but S3 client is not configured.");
             return false;
         }
         String key = generateKey(uid, filename);
@@ -294,7 +296,7 @@ public class S3FileHandler implements FileHandler {
      */
     public String decodeFileOrThrow(String uid, String filename) {
         if (s3Client == null) {
-            log.warn("S3 download attempted but S3 client is not configured.");
+            log.debug("S3 download attempted but S3 client is not configured.");
             return null;
         }
         try {
@@ -308,6 +310,27 @@ public class S3FileHandler implements FileHandler {
                 return null;
             }
             throw e;
+        }
+    }
+
+    /**
+     * Logs a failure this class answers with null, false or an empty list. A file that isn't there
+     * is normal (a new group has no messages file), so it is debug only; a missing bucket, also a
+     * 404, is not. When S3 refused or couldn't be reached, one line says what happened; AWS can look the request up by its id. Anything else
+     * is a bug or bad data, so it keeps its stack trace. The key is never logged: it holds a
+     * person's uid and the name they gave the file.
+     */
+    private static void logFailure(String operation, Exception e) {
+        if (e instanceof NoSuchKeyException) {
+            log.debug("S3 {} found nothing stored", operation);
+        } else if (e instanceof S3Exception answered) {
+            AwsErrorDetails details = answered.awsErrorDetails();
+            log.warn("S3 {} failed: status={} code={} requestId={}", operation, answered.statusCode(),
+                    details == null ? "unknown" : details.errorCode(), answered.requestId());
+        } else if (e instanceof SdkClientException) {
+            log.warn("S3 {} failed: {}", operation, e.getMessage());
+        } else {
+            log.warn("S3 {} failed", operation, e);
         }
     }
 
