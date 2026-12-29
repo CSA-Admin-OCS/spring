@@ -362,14 +362,18 @@ public class GenericScraperService {
             return pathOrUrl;
         }
 
-        URI baseUri = URI.create(base);
-        if (pathOrUrl.startsWith("/")) {
-            return baseUri.getScheme() + "://" + baseUri.getHost() + pathOrUrl;
+        try {
+            URI baseUri = URI.create(base);
+            if (baseUri.getRawPath() == null || baseUri.getRawPath().isEmpty()) {
+                baseUri = baseUri.resolve("/"); // else "page2" on https://host becomes https://hostpage2
+            }
+            if (pathOrUrl.startsWith("?")) {
+                return baseUri.getScheme() + "://" + baseUri.getHost() + baseUri.getPath() + pathOrUrl;
+            }
+            return baseUri.resolve(pathOrUrl.replace(" ", "%20")).toString();
+        } catch (IllegalArgumentException e) {
+            return pathOrUrl; // one malformed link on a page must not end the whole scrape
         }
-        if (pathOrUrl.startsWith("?")) {
-            return baseUri.getScheme() + "://" + baseUri.getHost() + baseUri.getPath() + pathOrUrl;
-        }
-        return baseUri.resolve(pathOrUrl).toString();
     }
 
     private String withQueryParam(String url, String key, String value) {
