@@ -102,8 +102,8 @@ public class PlayerController {
     @PutMapping("/location")
     public Player updateLocation(@RequestBody Map<String, Object> request) {
         String uid = (String) request.get("uid");
-        double x = (double) request.get("x");
-        double y = (double) request.get("y");
+        double x = ((Number) request.get("x")).doubleValue();
+        double y = ((Number) request.get("y")).doubleValue();
 
         Player player = playerRepository.findByUid(uid)
             .orElseThrow(() -> new RuntimeException("Player not found"));
