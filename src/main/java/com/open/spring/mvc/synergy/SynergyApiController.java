@@ -298,6 +298,11 @@ public class SynergyApiController {
                 HttpStatus.BAD_REQUEST, "Grade request was already accepted before"
             );
         }
+        else if (request.isRejected()) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "Grade request was already rejected before"
+            );
+        }
 
         Assignment assignment = request.getAssignment();
         Person student = request.getStudent();
