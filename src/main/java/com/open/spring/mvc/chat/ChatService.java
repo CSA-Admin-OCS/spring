@@ -66,7 +66,8 @@ public class ChatService {
                     ChatMessage message = objectMapper.readValue(line, ChatMessage.class);
                     messages.add(message);
                 } catch (Exception e) {
-                    log.warn("Skipping invalid chat line for group {}: {}", groupId, line, e);
+                    // Neither the line nor the error's text is logged: both can quote the message.
+                    log.warn("Skipping an invalid chat line for group {}: {}", groupId, e.getClass().getSimpleName());
                 }
             }
         } catch (Exception e) {
@@ -91,7 +92,7 @@ public class ChatService {
         try {
             return objectMapper.writeValueAsString(message);
         } catch (Exception e) {
-            log.warn("Failed to serialize chat message: {}", message, e);
+            log.warn("Failed to serialize a chat message: {}", e.getClass().getSimpleName());
             return "{}";
         }
     }

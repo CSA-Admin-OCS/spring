@@ -23,12 +23,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.open.spring.mvc.S3uploads.UserFileAccess.Answer;
 
+import lombok.extern.slf4j.Slf4j;
+
 /**
  * Files in S3 by folder and name. The folder in a request says nothing about who is asking, so
  * every route asks {@link UserFileAccess} first and touches storage only when it's allowed.
  */
 @RestController
 @RequestMapping("/api/files")
+@Slf4j
 public class S3FileApiController {
 
     private final FileHandler fileHandler;
@@ -69,7 +72,7 @@ public class S3FileApiController {
                 return new ResponseEntity<>("Upload failed", HttpStatus.INTERNAL_SERVER_ERROR);
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            log.warn("File upload request failed", e);
             return new ResponseEntity<>("Error uploading file: " + e.getMessage(), HttpStatus.BAD_REQUEST);
         }
     }
@@ -137,7 +140,7 @@ public class S3FileApiController {
                 return new ResponseEntity<>("File not found", HttpStatus.NOT_FOUND);
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            log.warn("File download request failed", e);
             return new ResponseEntity<>("Error downloading file: " + e.getMessage(), HttpStatus.BAD_REQUEST);
         }
     }
@@ -166,7 +169,7 @@ public class S3FileApiController {
                 return new ResponseEntity<>("Delete failed", HttpStatus.INTERNAL_SERVER_ERROR);
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            log.warn("File delete request failed", e);
             return new ResponseEntity<>("Error deleting files: " + e.getMessage(), HttpStatus.BAD_REQUEST);
         }
     }
