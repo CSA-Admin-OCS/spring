@@ -79,7 +79,7 @@ class DirectMessageApiAccessTest {
         DirectMessageConversationService conversationService = new DirectMessageConversationService(conversations);
         controller = new DirectMessageApiController(
                 new DirectMessageService(conversationService, messages, readStates, socket,
-                        mock(PushNotificationService.class), reactions),
+                        mock(PushNotificationService.class), reactions, new DirectMessageProperties()),
                 conversationService, people, reactions);
 
         alice = person(1L, "alice");

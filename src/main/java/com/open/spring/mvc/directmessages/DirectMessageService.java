@@ -41,12 +41,13 @@ public class DirectMessageService {
             DirectMessageReadStateJpaRepository readStateRepository,
             SimpMessagingTemplate messagingTemplate,
             PushNotificationService pushNotificationService,
-            MessageReactionService messageReactionService) {
+            MessageReactionService messageReactionService,
+            DirectMessageProperties properties) {
         this.conversationService = conversationService;
         DirectMessageEvents events = new DirectMessageEvents(messagingTemplate, pushNotificationService);
         this.readTracker = new DirectMessageReadTracker(readStateRepository, messageRepository, events);
-        this.searchService = new DirectMessageSearchService(messageRepository);
-        this.typingService = new DirectMessageTypingService(events);
+        this.searchService = new DirectMessageSearchService(messageRepository, properties);
+        this.typingService = new DirectMessageTypingService(events, properties);
         this.messageService = new DirectMessageMessageService(messageRepository, conversationService,
                 messageReactionService, events, readTracker, typingService);
         this.reactionOperations = new DirectMessageReactionService(messageRepository, messageReactionService, events);
@@ -60,7 +61,7 @@ public class DirectMessageService {
             PushNotificationService pushNotificationService,
             MessageReactionService messageReactionService) {
         this(new DirectMessageConversationService(conversationRepository), messageRepository, readStateRepository,
-                messagingTemplate, pushNotificationService, messageReactionService);
+                messagingTemplate, pushNotificationService, messageReactionService, new DirectMessageProperties());
     }
 
     void setClock(Clock clock) {

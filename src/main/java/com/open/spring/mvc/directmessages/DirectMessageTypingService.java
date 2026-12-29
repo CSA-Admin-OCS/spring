@@ -14,10 +14,12 @@ final class DirectMessageTypingService {
 
     private final DirectMessageEvents events;
     private final ConcurrentHashMap<TypingKey, Long> lastTypingSignal = new ConcurrentHashMap<>();
+    private final long throttleMillis;
     private Clock clock = Clock.systemUTC();
 
-    DirectMessageTypingService(DirectMessageEvents events) {
+    DirectMessageTypingService(DirectMessageEvents events, DirectMessageProperties properties) {
         this.events = events;
+        this.throttleMillis = properties.getTypingThrottle().toMillis();
     }
 
     void setClock(Clock clock) {
@@ -29,7 +31,7 @@ final class DirectMessageTypingService {
         long now = clock.millis();
         boolean[] allowed = {false};
         lastTypingSignal.compute(typingKey(conversation, person), (key, last) -> {
-            if (last == null || now - last >= DirectMessageLimits.TYPING_THROTTLE_MILLIS) {
+            if (last == null || now - last >= throttleMillis) {
                 allowed[0] = true;
                 return now;
             }
