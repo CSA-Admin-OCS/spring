@@ -217,6 +217,10 @@ Content-Type: application/json
   "rationale": "The grade matches the rubric"
 }
 
+### 25b. What the signed-in person has due in the next 14 days, with submitted and overdue flags
+
+GET {{baseUrl}}/api/assignments/upcoming?days=14
+
 ### 26. Every review of the submission, oldest first
 
 GET {{baseUrl}}/api/grade-reviews/submission/{{submission.response.body.$.id}}

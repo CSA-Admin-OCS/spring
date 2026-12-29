@@ -18,6 +18,7 @@ Grading follows the `mvc/toolchain` and `mvc/calendar` layout. `AssignmentSubmis
 
 | File | Job |
 | --- | --- |
+| `UpcomingAssignmentApiRestController`, `UpcomingAssignmentService` | `GET /api/assignments/upcoming?days=14`: the signed-in person's own open work by due date, with `submitted` and `overdue`; overdue work stays listed for 7 days until it is handed in. |
 | `GradeReviewApiRestController` | `/api/grade-reviews`: reviews and petitions. Holds the request records and the `ReviewView` and `PetitionView` responses. |
 | `AssignmentClosureApiRestController` | `POST /api/assignments/{id}/close`. |
 | `GradeReviewEntity`, `SubmissionGradeEventEntity` | One row of `assignment_grade_review` and `assignment_submission_grade_event`. |

@@ -44,6 +44,11 @@ public interface AssignmentJpaRepository extends JpaRepository<Assignment, Long>
      */
     List<Assignment> findByUnit(String unit);
 
+    /** Open assignments in any course group the person is a member of. */
+    @Query("SELECT DISTINCT a FROM AssignmentEntity a JOIN a.courseGroups g JOIN g.groupMembers p "
+            + "WHERE p.id = :personId AND a.closedAt IS NULL")
+    List<Assignment> findOpenInCoursesOf(@Param("personId") Long personId);
+
     /** Each unit with lessons, and how many: rows of [unit, count]. */
     @Query("SELECT a.unit, COUNT(a.id) FROM AssignmentEntity a WHERE a.unit IS NOT NULL GROUP BY a.unit")
     List<Object[]> countLessonsByUnit();
