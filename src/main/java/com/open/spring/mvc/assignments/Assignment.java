@@ -188,8 +188,9 @@ Attempt thresholds limit eligibility; they do not guarantee a band. Use correctn
         assignmentQueue.reset();
     }
 
-    // Initialize working list with all provided people
+    // Start a fresh queue with all provided people in the working list
     public void initQueue(List<String> people, Long duration) {
+        assignmentQueue.reset();
         assignmentQueue.getWorking().addAll(people);
         presentationLength = duration;
     }
