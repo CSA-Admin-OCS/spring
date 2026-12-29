@@ -319,9 +319,17 @@ public class BathroomQueueApiController {
         Optional<BathroomQueue> queueEntry = repository.findByTeacherEmail(teacherEmail);
         if (queueEntry.isPresent()) {
             BathroomQueue bathroomQueue = queueEntry.get();
-            String frontStudent = bathroomQueue.getFrontStudent();
-            if (frontStudent != null && frontStudent.equals(studentName)) {
-                // Approve the student
+            // The first "away" students are already out, so the front of the line comes right after them
+            int position = bathroomQueue.getStudentIndex(studentName);
+            if (position >= 0 && position < bathroomQueue.getAway()) {
+                return new ResponseEntity<>("Approved " + studentName, HttpStatus.OK); // link opened twice
+            }
+            if (position >= 0 && position == bathroomQueue.getAway()) {
+                if (bathroomQueue.getAway() >= bathroomQueue.getMaxOccupancy()) {
+                    return new ResponseEntity<>("The bathroom is full. Try again when a student is back.",
+                            HttpStatus.BAD_REQUEST);
+                }
+                bathroomQueue.approveStudent();
                 repository.save(bathroomQueue);
                 return new ResponseEntity<>("Approved " + studentName, HttpStatus.OK);
             } else {
