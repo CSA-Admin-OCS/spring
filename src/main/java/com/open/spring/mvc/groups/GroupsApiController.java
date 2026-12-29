@@ -424,7 +424,9 @@ public class GroupsApiController {
                 );
             }
 
-            if (groupsRepository.findByName(dto.getName()).isPresent()) {
+            // "csa" or "CSA " would count as the class group CSA everywhere isClassGroup is asked
+            if (groupsRepository.findByName(dto.getName()).isPresent()
+                    || classGroupMembershipService.isClassGroup(dto.getName())) {
                 return new ResponseEntity<>(
                     Map.of("error", "Group with name '" + dto.getName() + "' already exists"),
                     HttpStatus.CONFLICT
@@ -495,7 +497,8 @@ public class GroupsApiController {
                         errors.add("Group name '" + groupDto.getName() + "' can't contain \"/\"");
                         continue;
                     }
-                    if (groupsRepository.findByName(groupDto.getName()).isPresent()) {
+                    if (groupsRepository.findByName(groupDto.getName()).isPresent()
+                            || classGroupMembershipService.isClassGroup(groupDto.getName())) {
                         errors.add("Group with name '" + groupDto.getName() + "' already exists");
                         continue;
                     }
