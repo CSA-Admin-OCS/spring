@@ -2,6 +2,7 @@ package com.open.spring.mvc.bathroom;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -57,9 +58,6 @@ public class ApprovalRequestApiController {
                 requestDto.getTeacherEmail(), requestDto.getStudentName());
 
         if (request.isPresent()) {
-            // Remove from approval table
-            approvalRepository.delete(request.get());
-
             // Try finding student in Person DB
             Person student = personRepository.findByName(requestDto.getStudentName());
 
@@ -77,8 +75,16 @@ public class ApprovalRequestApiController {
                 return new ResponseEntity<>("Invalid time format", HttpStatus.BAD_REQUEST);
             }
 
-            LocalTime parsedTimeIn = LocalTime.parse(timeInRaw);
+            LocalTime parsedTimeIn;
+            try {
+                parsedTimeIn = LocalTime.parse(timeInRaw.trim());
+            } catch (DateTimeParseException e) {
+                return new ResponseEntity<>("Invalid time format", HttpStatus.BAD_REQUEST);
+            }
             String formattedTimeIn = parsedTimeIn.format(DateTimeFormatter.ofPattern("HH:mm:ss")); // 24-hour format
+
+            // Remove from approval table only now, so a refused approval can be tried again
+            approvalRepository.delete(request.get());
 
             timeInMap.put(student.getName(), formattedTimeIn);
 
