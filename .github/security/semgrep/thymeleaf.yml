@@ -1,0 +1,15 @@
+rules:
+  - id: thymeleaf-unescaped
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      th:utext and [(${...})] print a value as HTML without escaping it, so text a person saved can run as code in the
+      page. Fix: use th:text or [[${...}]]. If it really has to be HTML, clean it on the server first (Jsoup.clean
+      with a safelist).
+    metadata:
+      cwe: "CWE-79"
+    paths:
+      include: ["*.html"]
+    pattern-either:
+      - pattern-regex: \bth:utext\s*=
+      - pattern-regex: \[\(\s*[$*#@~]\{

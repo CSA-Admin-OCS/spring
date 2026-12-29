@@ -1,0 +1,194 @@
+# Java patterns behind real security bugs in this repository. Who may call a route at all is checked by
+# PermissionsPolicyTest, not here.
+rules:
+  - id: java-role-from-request
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A role is read from the request, so the caller chooses their own role. Fix: take the role from the signed-in
+      account (Authentication or UserDetails), or keep this on a route that checks that the caller is an admin.
+    metadata:
+      cwe: "CWE-269"
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-inside: |
+                  $RET $METHOD(..., @RequestBody $TYPE $BODY, ...) { ... }
+              - pattern: $BODY.get("$KEY")
+              - focus-metavariable: $KEY
+          - patterns:
+              - pattern-either:
+                  - pattern: |
+                      $RET $METHOD(..., @RequestParam $T $KEY, ...) { ... }
+                  - pattern: |
+                      $RET $METHOD(..., @RequestParam(...) $T $KEY, ...) { ... }
+              - focus-metavariable: $KEY
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)^(role|roles|is_?admin|is_?teacher)$
+      - pattern-not-inside: |
+          @PreAuthorize(...)
+          $R $M(...) { ... }
+
+  - id: java-account-from-request
+    languages: [java]
+    severity: ERROR
+    message: >-
+      This handler takes the account to act on ($KEY) from the request and never looks at who is signed in, so any
+      caller can act as, or on, someone else. Fix: take @AuthenticationPrincipal UserDetails and use that account, or
+      check that the caller owns the record or is a teacher or admin before changing it.
+    metadata:
+      cwe: "CWE-639"
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-inside: |
+                  $RET $METHOD(..., @RequestBody $TYPE $BODY, ...) { ... }
+              - pattern: $BODY.get("$KEY")
+              - focus-metavariable: $KEY
+          - patterns:
+              - pattern-either:
+                  - pattern: |
+                      $RET $METHOD(..., @RequestParam $T $KEY, ...) { ... }
+                  - pattern: |
+                      $RET $METHOD(..., @RequestParam(...) $T $KEY, ...) { ... }
+                  - pattern: |
+                      $RET $METHOD(..., @PathVariable $T $KEY, ...) { ... }
+                  - pattern: |
+                      $RET $METHOD(..., @PathVariable(...) $T $KEY, ...) { ... }
+              - focus-metavariable: $KEY
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)^(uid|user_?id|person_?id|student_?id|owner_?id|author_?id|sender_?id|user_?name|created_?by)$
+      # Anything that names the caller counts as looking: a rule can not judge whether the check is the right one.
+      - pattern-not-inside: |
+          $R $M(..., Authentication $A, ...) { ... }
+      - pattern-not-inside: |
+          $R $M(..., Principal $A, ...) { ... }
+      - pattern-not-inside: |
+          $R $M(..., UserDetails $A, ...) { ... }
+      - pattern-not-inside: |
+          $R $M(..., HttpServletRequest $A, ...) { ... }
+      - pattern-not-inside: |
+          $R $M(...) { ... <... SecurityContextHolder.getContext() ...>; ... }
+      - pattern-not-inside: |
+          $R $M(...) { ... <... currentPerson() ...>; ... }
+      - pattern-not-inside: |
+          $R $M(...) { ... <... currentUser() ...>; ... }
+      - pattern-not-inside: |
+          @PreAuthorize(...)
+          $R $M(...) { ... }
+      - pattern-not-inside: |
+          @PreAuthorize(...)
+          class $C { ... }
+
+  - id: java-account-entity-from-request
+    languages: [java]
+    severity: ERROR
+    message: >-
+      The request fills a whole Person, so a caller can also set fields the form does not show, such as roles or
+      password. Fix: take a small record with only the fields this route may change, and copy them one by one.
+    metadata:
+      cwe: "CWE-915"
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $R $M(..., @RequestBody Person $P, ...) { ... }
+          - pattern: |
+              $R $M(..., @ModelAttribute Person $P, ...) { ... }
+          - pattern: |
+              $R $M(..., @Valid Person $P, ...) { ... }
+      - focus-metavariable: $P
+
+  - id: java-path-from-request
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A file path is built from a value the caller sends, so a name such as ../../.env can reach files outside the
+      folder. Fix: keep only the last part with Paths.get(name).getFileName(), then check that
+      base.resolve(name).normalize().startsWith(base) before opening it.
+    metadata:
+      cwe: "CWE-22"
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: |
+                  $R $M(..., @RequestParam $T $VALUE, ...) { ... }
+              - pattern: |
+                  $R $M(..., @RequestParam(...) $T $VALUE, ...) { ... }
+              - pattern: |
+                  $R $M(..., @PathVariable $T $VALUE, ...) { ... }
+              - pattern: |
+                  $R $M(..., @PathVariable(...) $T $VALUE, ...) { ... }
+              - pattern: |
+                  $R $M(..., @RequestBody $T $VALUE, ...) { ... }
+          - focus-metavariable: $VALUE
+      - pattern: $FILE.getOriginalFilename()
+      - pattern: $PERSON.getUid()
+    pattern-sanitizers:
+      - pattern: $PATH.getFileName()
+      - pattern: UUID.randomUUID()
+      - pattern: Long.parseLong(...)
+      - pattern: Integer.parseInt(...)
+      - patterns:
+          - pattern: $PATH
+          - pattern-inside: |
+              if (!$PATH.startsWith(...)) { ... }
+              ...
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: new File(..., $SINK, ...)
+              - pattern: new FileInputStream($SINK)
+              - pattern: new FileOutputStream($SINK, ...)
+              - pattern: new FileWriter($SINK, ...)
+              - pattern: Files.$OP($SINK, ...)
+              - pattern: Files.copy($IN, $SINK, ...)
+          - focus-metavariable: $SINK
+
+  - id: java-runs-a-program
+    languages: [java]
+    severity: ERROR
+    message: >-
+      This starts a program on the server. If any part of the command or of the code it runs comes from a request, the
+      caller controls the server and the keys in its .env. Fix: send student code to the sandboxed runner container.
+      If the command is fixed and no request reaches it, record that as shown in .github/security/README.md.
+    metadata:
+      cwe: "CWE-78"
+    pattern-either:
+      - pattern: new ProcessBuilder(...)
+      - pattern: Runtime.getRuntime().exec(...)
+      - pattern: (ScriptEngine $ENGINE).eval(...)
+      - pattern: new SpelExpressionParser(...)
+
+  - id: java-csv-raw-text
+    languages: [java]
+    severity: ERROR
+    message: >-
+      Text is written into a CSV row as it is. A cell that starts with = + - or @ runs as a formula when a teacher
+      opens the file in a spreadsheet. Fix: pass each text cell through a helper that puts a ' in front of those
+      characters and doubles the quotes.
+    metadata:
+      cwe: "CWE-1236"
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern: $X.$GET()
+          - metavariable-regex:
+              metavariable: $GET
+              regex: (?i)^(get)?\w*(name|uid|title|comments?|email|text|content|notes?|reason|feedback|description)$
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $F(...)
+              - pattern: $O.$F(...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: (?i).*(csv|escape|cell|sanitize|quote).*
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $A + "," + $B
+              - pattern: $SB.append($A).append(",")
+              - pattern: String.format("=~/.*%s\"?,.*/", ...)
