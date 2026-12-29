@@ -154,6 +154,10 @@ public class PersonViewController {
         if (bindingResult.hasErrors()) {
             return "person/create";
         }
+        if (repository.isSidTaken(person.getSid(), null)) {
+            bindingResult.rejectValue("sid", "taken", "Another account already has this student ID");
+            return "person/create";
+        }
         person.setRoles(new ArrayList<>());
         repository.save(person);
         repository.addRoleToPerson(person.getUid(), "ROLE_STUDENT");
@@ -207,6 +211,12 @@ public class PersonViewController {
             }
         }
 
+        boolean sidChanged = person.getSid() != null && !person.getSid().equals(personToUpdate.getSid());
+        if (sidChanged && repository.isSidTaken(person.getSid(), personToUpdate.getId())) {
+            logger.warn("AUDIT profile_update_blocked actor={} target={} reason=sid_taken", actor.getUid(), personToUpdate.getUid());
+            return "redirect:/mvc/person/update/" + (isAdmin ? personToUpdate.getId() : "user") + "?error=sid-taken";
+        }
+
         boolean samePassword = true;
         StringBuilder changedFields = new StringBuilder();
 
@@ -228,7 +238,7 @@ public class PersonViewController {
             personToUpdate.setKasmServerNeeded(person.getKasmServerNeeded());
             changedFields.append("kasmServerNeeded,");
         }
-        if (person.getSid() != null && !person.getSid().equals(personToUpdate.getSid())) {
+        if (sidChanged) {
             personToUpdate.setSid(person.getSid());
             changedFields.append("sid,");
         }

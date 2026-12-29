@@ -74,6 +74,11 @@ public class ImportationViewController {
             }
         }
        
+        if (person.getSid() != null && !person.getSid().equals(personToUpdate.getSid())
+                && personDetailsService.isSidTaken(person.getSid(), id)) {
+            return new ResponseEntity<String>("Person with sid '" + person.getSid() + "' already exists", HttpStatus.CONFLICT);
+        }
+
         boolean samePassword = true;
 
         // Extract sends the stored hash, so the same value coming back is not a new password
@@ -140,6 +145,10 @@ public class ImportationViewController {
             return new ResponseEntity<String>("Person with email '" + personEmpty.getEmail() + "' already exists", HttpStatus.CONFLICT);
         }
 
+        if (personDetailsService.isSidTaken(personEmpty.getSid(), null)) {
+            return new ResponseEntity<String>("Person with sid '" + personEmpty.getSid() + "' already exists", HttpStatus.CONFLICT);
+        }
+
         Person temp = new Person();
             temp.setUid(personEmpty.getUid());
             temp.setPassword(personEmpty.getPassword());
@@ -175,12 +184,19 @@ public class ImportationViewController {
         return true;
     }
 
-    private boolean buildBatchAndSave(List<PersonEmpty> personEmptiesSubList) {
+    private boolean buildBatchAndSave(List<PersonEmpty> personEmptiesSubList, List<String> skippedForSid) {
         ArrayList<Person> persons = new ArrayList<Person>(0);
+        Set<String> batchSids = new HashSet<>(); // not saved yet, so isSidTaken can't see them
         personEmptiesSubList.stream().forEach(personEmpty -> {
             // Check if a person with this uid or email already exists before adding
             if (personEmpty.getUid() != null && !personJpaRepository.existsByUid(personEmpty.getUid()) &&
                 (personEmpty.getEmail() == null || !personJpaRepository.existsByEmail(personEmpty.getEmail()))) {
+                String sid = personEmpty.getSid();
+                if (personDetailsService.isSidTaken(sid, null)
+                        || (sid != null && !sid.isBlank() && !batchSids.add(sid.trim()))) {
+                    skippedForSid.add(personEmpty.getUid());
+                    return;
+                }
                 //create an actual person from the personEmpty
                 Person temp = new Person();
                 temp.setUid(personEmpty.getUid());
@@ -206,17 +222,18 @@ public class ImportationViewController {
         
         int totalBatches = 0;
         int successfulBatches = 0;
+        List<String> skippedForSid = new ArrayList<>();
         for (int i = 0; i <= entityCount; i++) {
             if (i > 0) {
                 if (i % batchSize == 0) {
                     //if batch size is met, create and save a batch
                     List<PersonEmpty> subList = body.subList(i - batchSize, i);
-                    successfulBatches += buildBatchAndSave(subList) ? 1 : 0;
+                    successfulBatches += buildBatchAndSave(subList, skippedForSid) ? 1 : 0;
                     totalBatches++;
                 } else if (i == entityCount) {
                     //one last batch for any remaining objects
                     List<PersonEmpty> subList = body.subList(batchSize * (i / batchSize), i);
-                    successfulBatches += this.buildBatchAndSave(subList) ? 1 : 0;
+                    successfulBatches += this.buildBatchAndSave(subList, skippedForSid) ? 1 : 0;
                     totalBatches++;
                 }
             }
@@ -224,6 +241,9 @@ public class ImportationViewController {
 
         String response = "Attempted import resulted in: " + String.valueOf(successfulBatches)
                 + " successful batches of " + String.valueOf(totalBatches) + " attempted batches";
+        if (!skippedForSid.isEmpty()) {
+            response += ". Skipped because another account has the same student ID: " + String.join(", ", skippedForSid);
+        }
         return new ResponseEntity<String>(response, HttpStatus.OK);
     }
     

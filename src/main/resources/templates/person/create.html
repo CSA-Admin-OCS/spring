@@ -25,6 +25,9 @@
         <form class="form-inline" action="#" th:action="@{/mvc/person/create}" th:object="${person}" method="POST"
             onsubmit="validateForm(event)">
 
+            <!-- The Student ID field is hidden until the GitHub ID is verified, so say this up here -->
+            <p class="text-danger" th:if="${#fields.hasErrors('sid')}" th:errors="*{sid}">Student ID Error</p>
+
             <!-- GitHub ID input field -->
             <div class="input-group mb-2 mr-sm-2" id="feild0">
                 <input type="text" th:field="*{uid}" id="uid" placeholder="Enter GitHub ID" oninput="handleTyping()">

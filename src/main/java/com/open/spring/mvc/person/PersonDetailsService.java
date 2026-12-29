@@ -90,6 +90,21 @@ public class PersonDetailsService implements UserDetailsService {  // "implement
         return personJpaRepository.findByLikeTermNative(like_term);
     }
 
+    /**
+     * True if an account other than ownId (null for a new account) has this student id. Everything that stores a
+     * student id asks this first, because findBySid fails once two accounts share one. A blank id is never taken.
+     */
+    @Transactional(readOnly = true)
+    public boolean isSidTaken(String sid, Long ownId) {
+        if (sid == null || sid.isBlank()) {
+            return false;
+        }
+        String trimmed = sid.trim();
+        return ownId == null
+                ? personJpaRepository.existsBySid(trimmed)
+                : personJpaRepository.existsBySidAndIdNot(trimmed, ownId);
+    }
+
     // Hashes the plaintext in person.password. The plaintext stays in the transient
     // newPassword field so JPA can check it against Person.PASSWORD_RULE on save.
     private void hashNewPassword(Person person) {
