@@ -12,7 +12,7 @@ public class ScrapeRequest {
     private Map<String, ScrapeField> fields = new HashMap<>();
     private DetailConfig detail;
     private FilterConfig filters = new FilterConfig();
-    private LimitsConfig limits = new LimitsConfig();
+    private LimitsConfig limits; // null until set, so a preset can tell "not sent" from the defaults
     private OverrideConfig overrides;
 
     public String getUrl() {
@@ -80,11 +80,15 @@ public class ScrapeRequest {
     }
 
     public LimitsConfig getLimits() {
-        return limits;
+        return limits == null ? new LimitsConfig() : limits;
+    }
+
+    public boolean hasLimits() {
+        return limits != null;
     }
 
     public void setLimits(LimitsConfig limits) {
-        this.limits = limits == null ? new LimitsConfig() : limits;
+        this.limits = limits;
     }
 
     public OverrideConfig getOverrides() {

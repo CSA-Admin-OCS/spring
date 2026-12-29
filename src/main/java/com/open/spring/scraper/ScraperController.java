@@ -63,7 +63,7 @@ public class ScraperController {
         if (request.getHeaders() != null && !request.getHeaders().isEmpty()) {
             preset.setHeaders(request.getHeaders());
         }
-        if (request.getLimits() != null) {
+        if (request.hasLimits()) {
             preset.setLimits(request.getLimits());
         }
         if (request.getFilters() != null && request.getFilters().getDeadlineField() != null) {
