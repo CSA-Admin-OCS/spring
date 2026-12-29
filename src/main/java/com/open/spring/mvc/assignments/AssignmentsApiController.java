@@ -1380,15 +1380,16 @@ public class AssignmentsApiController {
         List<Assignment> assignments = assignmentRepo.findByAssignedGraders(user);
         List<AssignmentSubmission> submissions = submissionRepo.findByAssignedGraders(user);
 
-        List<AssignmentDto> formattedAssignments = new ArrayList<>();
+        // A grader can have several submissions of one assignment, so list each assignment once
+        Map<Long, AssignmentDto> formattedAssignments = new LinkedHashMap<>();
         for (Assignment a : assignments) {
-            formattedAssignments.add(new AssignmentDto(a));
+            formattedAssignments.putIfAbsent(a.getId(), new AssignmentDto(a));
         }
         for (AssignmentSubmission s: submissions) {
-            formattedAssignments.add(new AssignmentDto(s.getAssignment()));
+            formattedAssignments.putIfAbsent(s.getAssignment().getId(), new AssignmentDto(s.getAssignment()));
         }
 
-        return ResponseEntity.ok(formattedAssignments);
+        return ResponseEntity.ok(new ArrayList<>(formattedAssignments.values()));
     }
 
     /**
