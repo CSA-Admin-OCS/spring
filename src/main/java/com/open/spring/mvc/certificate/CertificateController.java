@@ -30,6 +30,9 @@ public class CertificateController {
     @Autowired
     private QuestsRepository questsRepository;
 
+    @Autowired
+    private UserCertificateRepository userCertificateRepository;
+
     @GetMapping
     public List<Certificate> getAllCertificates() {
         return repository.findAll();
@@ -93,6 +96,8 @@ public class CertificateController {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
         }
         try {
+            // First, delete associated user certificates (they reference this certificate)
+            userCertificateRepository.deleteAll(userCertificateRepository.findByCertificateId(id));
             repository.deleteById(id);
             return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         } catch (Exception e) {
