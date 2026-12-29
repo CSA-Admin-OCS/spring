@@ -1,9 +1,7 @@
 package com.open.spring.mvc.bathroom;
 
 
-import java.sql.Date;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
@@ -25,7 +23,7 @@ public class HallPassViewController {
     @Autowired
     private TeacherJpaRepository teacherRepository;
     @Autowired
-    private HallPassJpaRepository tinkleRepository;
+    private HallPassService hallPassService;
 
     @GetMapping("/hallpass")
     public String getTinkleTimePage(Model model,
@@ -45,7 +43,7 @@ public class HallPassViewController {
         Teacher teacher = teachers.get(0);
 
         // Check if there's an active pass
-        HallPass activePass = tinkleRepository.findByPersonIdAndCheckoutIsNull(username).orElse(null);
+        HallPass activePass = hallPassService.getActivePassForUser(username);
         if(activePass != null) {
             Teacher activePassTeacher = teacherRepository.findById(activePass.getTeacher_id()).get();
             model.addAttribute("activepassteacher", activePassTeacher);
@@ -66,13 +64,7 @@ public class HallPassViewController {
         UserDetails userDetails = (UserDetails) authentication.getPrincipal();
         String email = userDetails.getUsername(); 
         if (email != null) {
-            HallPass pass = new HallPass();
-            pass.setPersonId(email);
-            pass.setTeacher_id(teacherId);
-            pass.setCheckin(new Date(System.currentTimeMillis())); 
-            pass.setPeriod(period);
-            pass.setActivity(activity);
-            tinkleRepository.save(pass);
+            HallPass pass = hallPassService.requestPass(teacherId, period, activity, email);
             model.addAttribute("activePass", pass);
         }
         return "bathroom/thankyou"; // Return to student's page
@@ -84,12 +76,7 @@ public class HallPassViewController {
         UserDetails userDetails = (UserDetails) authentication.getPrincipal();
         String email = userDetails.getUsername(); 
         if (email != null) {
-            Optional <HallPass> activePasses = tinkleRepository.findByPersonIdAndCheckoutIsNull(email);
-            if (!activePasses.isEmpty()) {
-                HallPass pass = activePasses.get();
-                pass.setCheckout(new Date(System.currentTimeMillis())); 
-                tinkleRepository.save(pass);
-            }
+            hallPassService.checkoutPass(email);
         }
         return "bathroom/thankyou"; // Return to student's page
     }
