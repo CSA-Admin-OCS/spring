@@ -242,7 +242,7 @@ Both go to `/topic/dm/{id}/status`, never to `/topic/dm/{id}`: a page treats eve
 
 | Method | Route | Operation | Who |
 |---|---|---|---|
-| POST | `/api/groups/chat/{groupId}/typing` | Send `typingStartServer`; 204, also when dropped. At most one per person per group every 2 s (`GroupChatTypingService`, in memory, nothing stored); 404 for a group that doesn't exist | Signed in, under the mentor rule for groups |
+| POST | `/api/groups/chat/{groupId}/typing` | Send `typingStartServer`; 204, also when dropped. At most one per person per group every 2 s (`dm.typing-throttle`, shared with direct messages through `TypingThrottle`; `GroupChatTypingService`, in memory, nothing stored); 404 for a group that doesn't exist | Signed in, under the mentor rule for groups |
 | DELETE | `/api/groups/chat/{groupId}/typing` | Send `typingStopServer`, only after a start went out; 204 | Signed in |
 
 - It is its own controller so `GroupChatApiController`'s constructor, which several tests build by hand, stays as it was.

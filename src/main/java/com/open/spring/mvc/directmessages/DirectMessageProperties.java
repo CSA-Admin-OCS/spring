@@ -28,8 +28,8 @@ public class DirectMessageProperties {
     private int searchCandidateLimit = 200;
 
     /**
-     * Typing signals: at most one per person per conversation in this window. It can't be longer
-     * than a signal is remembered.
+     * Typing signals: at most one per person per chat in this window. Group chat uses it too. It can't
+     * be longer than TypingThrottle remembers a signal.
      */
     @NotNull
     @DurationMin(millis = 0)
