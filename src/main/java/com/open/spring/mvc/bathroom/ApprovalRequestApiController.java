@@ -37,6 +37,11 @@ public class ApprovalRequestApiController {
 
     @PostMapping("/sendApprovalRequest")
     public ResponseEntity<Object> sendApprovalRequest(@RequestBody ApprovalRequest requestDto) {
+        if (approvalRepository.findFirstByTeacherEmailAndStudentNameOrderByIdAsc(
+                requestDto.getTeacherEmail(), requestDto.getStudentName()).isPresent()) {
+            return new ResponseEntity<>("Approval request is already pending", HttpStatus.OK);
+        }
+
         ApprovalRequest newRequest = new ApprovalRequest(requestDto.getTeacherEmail(), requestDto.getStudentName(), null);
         approvalRepository.save(newRequest);
     
@@ -53,7 +58,7 @@ public class ApprovalRequestApiController {
     // @PreAuthorize("isAuthenticated()")
     @PostMapping("/approveRequest")
     public ResponseEntity<Object> approveRequest(@RequestBody ApprovalRequest requestDto) {
-        Optional<ApprovalRequest> request = approvalRepository.findByTeacherEmailAndStudentName(
+        Optional<ApprovalRequest> request = approvalRepository.findFirstByTeacherEmailAndStudentNameOrderByIdAsc(
                 requestDto.getTeacherEmail(), requestDto.getStudentName());
 
         if (request.isPresent()) {
@@ -115,7 +120,7 @@ public class ApprovalRequestApiController {
     // Deny Request (Same logic as Approve, just deleting request)
     @DeleteMapping("/denyRequest")
     public ResponseEntity<Object> denyRequest(@RequestBody ApprovalRequest requestDto) {
-        Optional<ApprovalRequest> request = approvalRepository.findByTeacherEmailAndStudentName(
+        Optional<ApprovalRequest> request = approvalRepository.findFirstByTeacherEmailAndStudentNameOrderByIdAsc(
                 requestDto.getTeacherEmail(), requestDto.getStudentName());
 
         if (request.isPresent()) {
