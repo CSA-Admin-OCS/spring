@@ -9,6 +9,7 @@ import com.open.spring.mvc.aiconnections.AiAnswer;
 import com.open.spring.mvc.aiconnections.AiGradingRouter;
 import com.open.spring.mvc.aiconnections.AiPrompt;
 import com.open.spring.mvc.aiconnections.AiProviderFailure;
+import com.open.spring.mvc.assignments.AssignmentRubricService;
 import com.open.spring.mvc.assignments.AssignmentSubmissionJPA;
 import com.open.spring.mvc.assignments.SubmissionGradingService;
 import com.open.spring.mvc.synergy.SynergyGradeJpaRepository;
@@ -70,9 +71,11 @@ public class GeminiFeedbackService {
 
         Double totalScore = parsed.getTotalScore();
         Integer parsedMax = parsed.getMaxScore() != null ? parsed.getMaxScore() : maxScore;
-        double normalized = 0.0;
+        // Grades are stored on the assignment's points scale, not 0 to 1
+        double grade = 0.0;
         if (totalScore != null && parsedMax != null && parsedMax > 0) {
-            normalized = totalScore / parsedMax;
+            grade = Math.min(totalScore / parsedMax, 1.0)
+                    * AssignmentRubricService.maxScore(assignment != null ? assignment.getPoints() : null);
         }
 
         // Save Feedback entity
@@ -96,7 +99,7 @@ public class GeminiFeedbackService {
                 : null;
 
         var outcome = gradingService.recordAiGrade(submissionId, submission.currentRevision(),
-                com.open.spring.mvc.assignments.AssignmentAiGradingService.GradeResult.graded(normalized, null, shortFeedback, false))
+                com.open.spring.mvc.assignments.AssignmentAiGradingService.GradeResult.graded(grade, null, shortFeedback, false))
                 .outcome();
         if (outcome != com.open.spring.mvc.assignments.GradingOutcome.AI_GRADE_APPLIED) {
             log.info("AI grade for submission {} not made effective: {}", submissionId, outcome);
@@ -108,10 +111,10 @@ public class GeminiFeedbackService {
             for (com.open.spring.mvc.person.Person student : submission.getSubmitter().getMembers()) {
                 com.open.spring.mvc.synergy.SynergyGrade assignedGrade = gradesRepo.findByAssignmentAndStudent(submission.getAssignment(), student);
                 if (assignedGrade != null) {
-                    assignedGrade.setGrade(normalized);
+                    assignedGrade.setGrade(grade);
                     gradesRepo.save(assignedGrade);
                 } else {
-                    com.open.spring.mvc.synergy.SynergyGrade newGrade = new com.open.spring.mvc.synergy.SynergyGrade(normalized, submission.getAssignment(), student);
+                    com.open.spring.mvc.synergy.SynergyGrade newGrade = new com.open.spring.mvc.synergy.SynergyGrade(grade, submission.getAssignment(), student);
                     gradesRepo.save(newGrade);
                 }
             }
