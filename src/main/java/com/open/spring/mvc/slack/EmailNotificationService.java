@@ -253,9 +253,9 @@ public class EmailNotificationService {
 
             String recipientEmail = starrer.getEmail();
             String body = new StringBuilder()
-                    .append(comment.getAuthor()).append(" replied to an issue you starred:\\n\\n")
-                    .append(issueTitle).append("\\n")
-                    .append("Issue ID: ").append(issue.getId()).append("\\n\\n")
+                    .append(comment.getAuthor()).append(" replied to an issue you starred:\n\n")
+                    .append(issueTitle).append("\n")
+                    .append("Issue ID: ").append(issue.getId()).append("\n\n")
                     .append(comment.getText())
                     .toString();
 
