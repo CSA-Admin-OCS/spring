@@ -78,6 +78,10 @@ public class Tinkle {
             DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
             for (String pair : pairs) {
+                if (pair.contains("--")) {
+                    addDatedPair(pair.trim());
+                    continue;
+                }
                 String[] times = pair.split("-");
                 if (times.length == 2) {
                     try {
@@ -102,6 +106,22 @@ public class Tinkle {
                     }
                 }
             }
+        }
+    }
+
+    // Add one "yyyy-MM-dd HH:mm:ss--yyyy-MM-dd HH:mm:ss" pair, the format exports and backups use.
+    // A pair already recorded is skipped, so importing the same file twice adds nothing.
+    private void addDatedPair(String pair) {
+        String[] times = pair.split("--");
+        try {
+            LocalDateTime start = LocalDateTime.parse(times[0].trim(), formatter);
+            LocalDateTime end = LocalDateTime.parse(times[1].trim(), formatter);
+            String formattedPair = start.format(formatter) + "--" + end.format(formatter);
+            if (this.timeIn == null || !List.of(this.timeIn.split(",")).contains(formattedPair)) {
+                addTimeIn(start, end);
+            }
+        } catch (Exception e) {
+            System.out.println("⚠️ Failed to parse time: " + pair);
         }
     }
 
