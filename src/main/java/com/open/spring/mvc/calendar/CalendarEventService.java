@@ -1,5 +1,6 @@
 package com.open.spring.mvc.calendar;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -260,7 +261,7 @@ public class CalendarEventService {
     }
 
     /**
-     * Find the next non-break day starting from the given date.
+     * Find the next school day after the given date: not a break, a Saturday or a Sunday.
      * Skips the break day itself and checks subsequent days.
      * 
      * @param date The starting date
@@ -271,7 +272,7 @@ public class CalendarEventService {
         int daysChecked = 0;
 
         while (daysChecked < MAX_DAYS_AHEAD) {
-            if (!isBreakDay(currentDate)) {
+            if (!isWeekend(currentDate) && !isBreakDay(currentDate)) {
                 return currentDate;
             }
             currentDate = currentDate.plusDays(1);
@@ -358,6 +359,10 @@ public class CalendarEventService {
      */
     public List<CalendarEventEntity> getAllBreaks() {
         return calendarEventRepository.findByIsBreak(true);
+    }
+
+    private static boolean isWeekend(LocalDate date) {
+        return date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
     }
 
     /**
