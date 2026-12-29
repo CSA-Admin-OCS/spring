@@ -498,7 +498,8 @@ public class ImportsController {
             return "Data imported successfully from uploaded file: " + file.getOriginalFilename();
         } catch (Exception e) {
             e.printStackTrace();
-            return "Failed to import data: " + e.getMessage();
+            // Thrown, not returned: the caller shows a returned message on the success page
+            throw new IllegalStateException("Failed to import data: " + e.getMessage(), e);
         }
     }
 
@@ -544,18 +545,16 @@ public class ImportsController {
                         Thread.sleep(100);
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
-                        return "Thread interrupted while waiting to retry.";
+                        throw new IllegalStateException("Thread interrupted while waiting to retry.", ie);
                     }
                 } else {
-                    e.printStackTrace();
-                    return "Failed to import data: " + e.getMessage();
+                    throw new IllegalStateException("Failed to import data: " + e.getMessage(), e);
                 }
             } catch (Exception e) {
-                e.printStackTrace();
-                return "Failed to import data: " + e.getMessage();
+                throw new IllegalStateException("Failed to import data: " + e.getMessage(), e);
             }
         }
-        return "Failed to acquire database lock after retries.";
+        throw new IllegalStateException("Failed to acquire database lock after retries.");
     }
 
     /**
