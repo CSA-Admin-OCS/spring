@@ -26,6 +26,9 @@ public class GroupsViewController {
     @Autowired
     private PersonDetailsService personRepository;
 
+    @Autowired
+    private ClassGroupMembershipService classGroupMembershipService;
+
     @Value("${socket.port:8589}")
     private int socketPort;
 
@@ -128,6 +131,12 @@ public class GroupsViewController {
             return "redirect:/error/401";  // Unauthorized
         }
         
+        // Never a class group, the same rule as DELETE /api/groups/{id}
+        Groups group = repository.get(id);
+        if (group != null && classGroupMembershipService.isClassGroup(group.getName())) {
+            return "redirect:/error/401";
+        }
+
         repository.delete(id);  // Delete the group by ID
         return "redirect:/mvc/groups/read";  // Redirect to the read page after deletion
     }
