@@ -12,7 +12,9 @@ import java.text.SimpleDateFormat;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,7 +36,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.context.annotation.Bean;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.open.spring.mvc.calendar.CalendarEventEntity;
 import com.open.spring.mvc.calendar.CalendarEventService;
 import com.open.spring.mvc.bathroom.Tinkle;
@@ -72,7 +76,17 @@ public class BackupsController {
     private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
 
     // ObjectMapper for JSON serialization
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = exportMapper();
+
+    // java.time values as ISO text ("2026-03-02"), which the import reads back. A plain ObjectMapper
+    // refuses them, which would lose the whole export.
+    private static ObjectMapper exportMapper() {
+        ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        for (Class<?> type : List.of(LocalDate.class, LocalDateTime.class, LocalTime.class)) {
+            mapper.configOverride(type).setFormat(JsonFormat.Value.forShape(JsonFormat.Shape.STRING));
+        }
+        return mapper;
+    }
 
     @Autowired
     private RestTemplate restTemplate;
