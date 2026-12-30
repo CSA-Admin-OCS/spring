@@ -805,6 +805,59 @@ public class PersonViewController {
         return new ResponseEntity<Object>(HttpStatus.OK);
     }
 
+    // The secret shared with Flask, which signs the statement below
+    @Value("${RESET_TOKEN_SECRET:}")
+    private String staffResetSecret;
+
+    // Statements already used, by id, with when they end. Kept in memory: one lives five minutes.
+    private final java.util.Map<String, Long> usedStaffResets = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Getter
+    public static class PersonStaffResetBody {
+        private String statement;
+        private String newPassword;
+    }
+
+    /**
+     * Sets the password of the account a reset code was used for in Flask (see {@link StaffResetStatement}), so
+     * mentors, teachers and admins, who can't use the student check, have the same new password here.
+     */
+    @PostMapping("/reset/staff")
+    public ResponseEntity<Object> resetPasswordStaffStatement(@RequestBody PersonStaffResetBody body) {
+        if (body == null || body.getStatement() == null || body.getNewPassword() == null || body.getNewPassword().isBlank()) {
+            return new ResponseEntity<Object>(HttpStatus.BAD_REQUEST);
+        }
+        java.util.Optional<StaffResetStatement> verified = StaffResetStatement.verify(body.getStatement(), staffResetSecret);
+        if (verified.isEmpty()) {
+            return new ResponseEntity<Object>(HttpStatus.FORBIDDEN);
+        }
+        StaffResetStatement statement = verified.get();
+        Person person = repository.getByUid(statement.uid());
+        if (person == null) {
+            return new ResponseEntity<Object>(HttpStatus.NOT_FOUND);
+        }
+        // Flask judged who may issue by its own roles. This account may hold more here, so ask again.
+        if (!statement.byAdmin() && (person.hasRole("ROLE_ADMIN") || person.hasRole("ROLE_TEACHER"))) {
+            logger.warn("AUDIT staff_reset_refused uid={} reason=needs_admin", person.getUid());
+            return new ResponseEntity<Object>(HttpStatus.FORBIDDEN);
+        }
+        long now = java.time.Instant.now().getEpochSecond();
+        usedStaffResets.values().removeIf(end -> end <= now);
+        if (usedStaffResets.putIfAbsent(statement.id(), statement.expiresAt()) != null) {
+            return new ResponseEntity<Object>(HttpStatus.FORBIDDEN);
+        }
+        try {
+            person.setPassword(body.getNewPassword());
+            repository.save(person, false);  // also ends the tokens already issued
+        } catch (RuntimeException refused) {
+            usedStaffResets.remove(statement.id());  // a weak password does not use it up
+            throw refused;
+        }
+        activeSessions.expire(person.getUid());
+        logger.info("AUDIT staff_reset_completed uid={}", person.getUid());
+        return new ResponseEntity<Object>(HttpStatus.OK);
+    }
+
 ///////////////////////////////////////////////////////////////////////////////////////////
 /// "Cookie-Clicker" Post and Get mappings
 /// 

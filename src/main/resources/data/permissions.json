@@ -48,6 +48,7 @@
     "POST /mvc/person/reset/check",
     "POST /mvc/person/reset/oauth/complete",
     "POST /mvc/person/reset/oauth/verify",
+    "POST /mvc/person/reset/staff",
     "POST /mvc/person/reset/start",
     "POST /run/java"
   ],
