@@ -3,7 +3,6 @@ package com.open.spring.mvc.bathroom;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -281,14 +280,8 @@ public class BathroomQueueApiController {
             if (queue != null && !queue.isEmpty()) {
                 String[] students = queue.split(",");
                 String studentName = students[0];
-                if (students.length > 1) {
-                    // Remove first student and rebuild queue
-                    String newQueue = String.join(",", Arrays.copyOfRange(students, 1, students.length));
-                    bathroomQueue.setPeopleQueue(newQueue);
-                } else {
-                    // Only one student in queue
-                    bathroomQueue.setPeopleQueue("");
-                }
+                // Also frees the student's "away" slot, so the next one isn't shown as out
+                bathroomQueue.removeStudent(studentName);
 
                 repository.save(bathroomQueue);
                 saveBathroomAnalytics(studentName, queueDto.getTeacherEmail());
