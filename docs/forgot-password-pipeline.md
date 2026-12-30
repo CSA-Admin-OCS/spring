@@ -1,52 +1,27 @@
 # Forgot Password Pipeline
-How a password reset works across pages, spring and flask: the primary verified path, the reset-ticket escape hatch, the legacy paths and the security mechanisms.
+How a password reset works across pages, spring and flask: the primary verified path, the legacy paths and the security mechanisms.
 - permalink: /spring/forgot-password-pipeline/
 
-How password reset works across `pages`, `spring`, and `flask` — the three independently-versioned pieces of the same full-stack app. Current as of 2026-08-20.
+How password reset works across `pages`, `spring`, and `flask` — the three independently-versioned pieces of the same full-stack app. Current as of 2026-12-29.
 
-> ### ⚠️ REQUIRED BEFORE THIS DEPLOYS TO PRODUCTION
+> ### Before you deploy
 >
-> The `token_version` migration (see "Session/token invalidation" below) has only been applied to the **local dev SQLite databases**. Production Flask runs **MySQL** (`__init__.py` — `SQLALCHEMY_DATABASE_URI` switches to MySQL whenever `DB_ENDPOINT`/`DB_USERNAME`/`DB_PASSWORD` are set), which is a completely separate database this session had no access to. **Someone must run this against production before the Flask code ships, or every login there will start throwing errors on the missing column:**
+> Check these in the target environment:
 >
-> ```sql
-> ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0;
-> ```
->
-> Spring's production schema needs the equivalent, run against whatever database backs that deployment (`RESET_TOKEN_SECRET`-style `.env`/`Dotenv` resolution doesn't apply here — this is a raw DB migration, not an env var):
->
-> ```sql
-> ALTER TABLE person ADD COLUMN token_version bigint NOT NULL DEFAULT 0;
-> ```
->
-> The `reset_ticket` table itself (Spring, the "Escape hatch" feature below) is also new and won't exist in production yet either — this one's a full table, not a single column:
->
-> ```sql
-> CREATE TABLE IF NOT EXISTS "reset_ticket" (
->   "attempts_granted" integer not null,
->   "created_at" varchar(255),
->   "name" varchar(255),
->   "resolved" boolean not null,
->   "resolved_at" varchar(255),
->   "uid" varchar(255) not null,
->   "id" integer,
->   primary key ("id")
-> );
-> ```
->
-> (SQLite syntax shown, matching what's in local dev — adjust types for whatever production actually runs.)
+> - Flask's `users` table and Spring's `person` table each have a `token_version` column (see "Session/token invalidation" below). Flask's `scripts/db_upgrade.py` adds its column when it is missing. Spring runs with `ddl-auto=none`, so a database without the column needs `ALTER TABLE person ADD COLUMN token_version bigint NOT NULL DEFAULT 0;`.
+> - Both `.env` files hold the same `RESET_TOKEN_SECRET`. Without it neither backend can sign or check a reset token.
 
 ## Summary
 
-There are **three distinct reset paths** live in the system today, plus an escape hatch for when the primary path's rate limit is hit. Only one of them is the advertised, primary path; the other two remain reachable but unlinked from the main UI.
+There are **three distinct reset paths** live in the system today. Only one of them is the advertised, primary path; the other two remain reachable but unlinked from the main UI.
 
 | Path | Verifies identity via | User picks own password? | Status |
 |---|---|---|---|
 | OAuth + Student ID (primary) | Google Sign-In + student ID digit match | Yes | Live, advertised everywhere |
 | Email code (legacy) | Emailed one-time code | No — reset to `DEFAULT_PASSWORD` | Live, reachable only by direct link |
 | Admin reset | Admin's own session | No — reset to `DEFAULT_PASSWORD` | Live, admin portal only |
-| Reset ticket (escape hatch) | None (admin manually approves) | N/A — grants more attempts, doesn't reset | Live, triggers when rate-limited |
 
-**Before treating any of this as hardened:** see "Known gaps" below. Session/token invalidation on password change (the most significant item) has since been fixed on both backends' JWT paths and on Flask's session path — see "Security mechanisms." Spring's separate MVC session path (`HttpSession`, form login under `/mvc/**`) remains open; that one's scoped out for now, not fixed.
+**Before treating any of this as hardened:** see "Known gaps" below. Session/token invalidation on password change (the most significant item) has since been fixed on both backends' JWT paths and on Flask's session path — see "Security mechanisms." Spring's separate MVC session path (`HttpSession`, form login under `/mvc/**`) is ended by the OAuth reset only; other password changes leave it open.
 
 ## System roles
 
@@ -78,15 +53,16 @@ sequenceDiagram
         S-->>P: {verified: true, resetToken}
         P->>U: Step 3 — choose new password
         U->>P: Submit new password
+        P->>F: POST /api/reset-password {uid, resetToken, newPassword}
+        F->>F: Verify + consume token, PBKDF2-hash, save
+        F-->>P: 200 OK
         P->>S: POST /mvc/person/reset/oauth/complete {uid, resetToken, newPassword}
         S->>S: Validate + consume token, BCrypt-hash, save
-        S->>F: POST /api/internal/sync-password {uid, password}
-        F->>F: PBKDF2-hash, save (shared-secret auth)
         S-->>P: 200 OK
         P->>U: Redirect to /login
     else denied or rate-limited
         S-->>P: 403 / 429 (identical body either way)
-        P->>U: Generic failure message + "Request a Ticket Instead" (on 429)
+        P->>U: Generic failure message
     end
 ```
 
@@ -118,18 +94,9 @@ sequenceDiagram
 
 Steps 3–4 above implement that: the frontend calls Flask first (authoritative write) and Spring second (sync), never one backend calling the other. Both backends are independently configured with the same `RESET_TOKEN_SECRET` and each verifies the token's HMAC locally, so no request ever crosses between `spring` and `flask` directly — the token is only ever carried by the frontend, exactly like the `uid`/`newPassword` it travels alongside.
 
-## Escape hatch: reset tickets
+## Reset tickets (not built in Spring)
 
-If a user exhausts the rate limit (3 attempts / 15 min) before getting through, the wizard shows a **"Request a Ticket Instead"** button in place of the normal retry message.
-
-1. Frontend POSTs `{uid}` to `POST /mvc/person/reset/ticket`. Spring creates a `ResetTicket` row (or silently reuses an existing open one for that uid — idempotent, no duplicate tickets). This endpoint is unauthenticated and takes an arbitrary uid, so per-uid idempotency alone doesn't stop someone from paging through many *different* real uids to spam the admin queue — it's additionally rate-limited to 5 requests per 15 minutes per caller IP (`ResetCode.canRequestTicket`), separately from the global per-request `RateLimitFilter` (which is tuned for gross abuse, not this specific pattern).
-2. An admin sees open tickets in a **"Password Reset Tickets"** panel at the top of the person-admin portal (`/mvc/person/read`). The panel only renders when at least one ticket is open.
-3. Clicking **"Grant 5 Attempts"** calls `POST /mvc/person/reset/ticket/{id}/grant`. This calls `ResetCode.grantBonusAttempts(uid, 5)`, which raises that uid's allowed-requests ceiling by 5 for the current window, and marks the ticket resolved.
-4. The user can now retry the OAuth flow immediately — granting doesn't reset a password itself, it just lifts the block so the normal flow can run again.
-
-No identity re-verification happens at ticket-request time — the ticket only *asks* for help; the actual identity check still happens in the normal OAuth flow once the user retries. Admin approval is the trust boundary here, same as it is for the direct admin-reset button.
-
-⚠️ **Was broken for its entire actual purpose until this was caught:** `POST /mvc/person/reset/ticket` was never added to `MvcSecurityConfig`'s `permitAll()` list, so an anonymous request — the *only* kind this endpoint should ever see, since a rate-limited user is by definition not logged in — got redirected to `/login` (`302`) instead of creating a ticket. Every test of it this session used an authenticated admin session (curl with a saved cookie jar), which never exercised the real caller path and completely masked the bug. Found by writing `scripts/inject_reset_tickets.py` to call it the way a real locked-out user would (no session) — its first run reported a false "200 created" because Python's `urllib` followed the redirect to `/login` and reported *that* page's `200`. Fixed by adding the route to `permitAll()` and by making the script refuse to follow redirects, so this exact class of bug can't hide again. `POST /mvc/person/reset/ticket/{id}/grant` (admin-only) was correctly left off `permitAll()` the whole time — it falls through to `anyRequest().authenticated()` plus the controller's own `ROLE_ADMIN` check, same pattern as `/mvc/person/reset/admin/{id}`.
+On a `429` the wizard in `support.md` shows a **"Request a Ticket Instead"** button that calls `POST /mvc/person/reset/ticket`. The Spring side of that (spring #171) was closed without being merged, so the route does not exist and the button always ends in an error. A rate-limited user has to wait out the 15-minute window or ask an admin for a reset.
 
 ## Legacy paths (still live, no longer advertised)
 
@@ -153,15 +120,13 @@ They don't call each other — an admin using Spring's button does not sync to F
 - **Password storage** — Spring hashes with BCrypt; Flask hashes independently with PBKDF2-SHA256. They're separate hashes of the same plaintext, computed at sync time — not shared or convertible between the two backends.
 - **Inter-service auth (superseded 2026-09-08 — see "Architecture: no backend-to-backend sync" above)** — there is no longer a Spring → Flask network call for this flow at all, so there's no shared-secret-gated endpoint and no plaintext-password-in-transit-between-backends question to mitigate. Both backends instead independently verify the same HMAC-signed `resetToken` the frontend carries between them (`RESET_TOKEN_SECRET`, held identically in each repo's `.env`).
 - **API hardening** — Flask's general-purpose user endpoints (`GET /api/user`, create/update/delete responses) previously included the PBKDF2 password hash in their JSON bodies, readable by any logged-in user, not just admins. Fixed by stripping the `password` field before those responses go out; the admin-only backup/export endpoints still include it, since restoring from a backup needs the hash to round-trip.
-- **Ticket-creation rate limiting** — `POST /mvc/person/reset/ticket` is capped at 5 requests per 15 minutes per caller IP (see "Escape hatch" above). Also worth noting: the endpoint silently 500'd on every real request until this was verified, because `ResetTicket`'s `@GeneratedValue(strategy = GenerationType.AUTO)` resolved to sequence-table ID generation on this SQLite dialect, and no such sequence table exists (`ddl-auto=none`, schema managed by hand). Fixed by switching to `GenerationType.IDENTITY`, matching the convention every other SQLite-backed entity in this codebase already uses (e.g. `GameAttempt`). This had gone unnoticed because earlier manual testing inserted ticket rows directly via SQL rather than through the real endpoint.
-- **Session/token invalidation on password change.** ⚠️ **The schema migration this needs has only run against local dev databases — see the callout at the very top of this document before deploying either backend.** Previously neither backend tied an issued credential to a specific password: Spring's JWT embedded only `sub` + `roles` and was checked for username-match + a static 12h expiry, nothing password-derived, no revocation registry; Flask's JWT had **no `exp` claim at all**, and Flask-Login sessions carried only a bare user id. A stolen JWT or Flask session cookie kept working indefinitely after the legitimate user reset their password specifically because they suspected compromise. **Fixed on both backends**, at the single funnel every password-change path already goes through (`PersonDetailsService.save`/`User.set_password`): a `tokenVersion`/`token_version` counter is bumped on every real password change (not on idempotent re-saves of the same hash) and embedded in issued JWTs (both backends) and in Flask-Login's session id (`get_id()` returns `"id:token_version"`, checked in `load_user`). Verified live end to end on both: fresh JWT/session → 200, password reset → the old JWT gets `401` (with an explicit "password has changed" message on Flask), the old Flask session gets redirected to `/login`, fresh login after the reset works again. **Scope note:** this covers `/api/**` on Spring (the JWT-validated surface — `JwtRequestFilter` only runs JWT checks for `/api/**` requests) and both auth paths on Flask. Spring's separate MVC session (`HttpSession`, form login under `/mvc/**`, e.g. the admin portal) is *not* covered — closing that would need Spring Security's concurrent-session/`SessionRegistry` machinery, scoped out as a larger, separate piece of work.
+- **Session/token invalidation on password change.** It needs the `token_version` columns listed at the top of this document. Previously neither backend tied an issued credential to a specific password: Spring's JWT embedded only `sub` + `roles` and was checked for username-match + a static 12h expiry, nothing password-derived, no revocation registry; Flask's JWT had **no `exp` claim at all**, and Flask-Login sessions carried only a bare user id. A stolen JWT or Flask session cookie kept working indefinitely after the legitimate user reset their password specifically because they suspected compromise. **Fixed on both backends**, at the single funnel every password-change path already goes through (`PersonDetailsService.save`/`User.set_password`): a `tokenVersion`/`token_version` counter is bumped on every real password change (not on idempotent re-saves of the same hash) and embedded in issued JWTs (both backends) and in Flask-Login's session id (`get_id()` returns `"id:token_version"`, checked in `load_user`). Verified live end to end on both: fresh JWT/session → 200, password reset → the old JWT gets `401` (with an explicit "password has changed" message on Flask), the old Flask session gets redirected to `/login`, fresh login after the reset works again. **Scope note:** this covers `/api/**` on Spring (the JWT-validated surface — `JwtRequestFilter` only runs JWT checks for `/api/**` requests) and both auth paths on Flask. Spring's separate MVC session (`HttpSession`, form login under `/mvc/**`, e.g. the admin portal) is not tied to the counter. The OAuth reset ends those sessions itself (`ActiveSessions.expire` in `/reset/oauth/complete`); the email-code reset, the admin reset and a profile password change do not.
 
 ## Known gaps (not yet addressed)
 
 These are real, open issues — not by-design tradeoffs:
 
-- ⚠️ **Production databases don't have the `token_version` column or the `reset_ticket` table yet.** Both were only migrated against local dev SQLite. Production Flask runs MySQL — a completely different database this session never touched. **See the callout at the top of this document for the exact SQL to run before deploying.** Until that runs, production logins/reset-ticket usage will break on the missing schema, not silently degrade.
-- **Spring's MVC `HttpSession` path isn't invalidated on password change** (see the scope note above) — only the JWT path is.
+- **Spring's MVC `HttpSession` path is invalidated only by the OAuth reset** (see the scope note above). Any other password change ends the JWTs but not those sessions.
 - **`DEFAULT_PASSWORD`'s exposure window is unbounded.** There is no forced-password-change flag or mechanism anywhere in `Person`/`PersonDetailsService` — confirmed by grepping for it. An account reset via the email-code or admin-reset flow sits at the shared, guessable `DEFAULT_PASSWORD` indefinitely, until the user happens to log in and manually changes it. Being env-configured rather than hardcoded (see below) limits *some* exposure, but doesn't bound the window in time — an attacker who can trigger a reset (or knows one already happened) has an open account-takeover race against the legitimate user for as long as that user hasn't logged back in.
 
 ## Deliberate non-issues
@@ -176,23 +141,20 @@ A few things that look like gaps but are intentional:
 
 | System | File | Role |
 |---|---|---|
-| pages | `navigation/authentication/support.md` | Reset wizard UI, ticket-request button |
+| pages | `navigation/authentication/support.md` | Reset wizard UI |
 | pages | `navigation/authentication/login.md` | "Forgot Password?" entry point |
 | pages | `_layouts/profile.html` | "Forgot Password?" entry point (profile page) |
 | pages | `assets/js/api/config.js` | Shared `javaURI`, `GOOGLE_CLIENT_ID` |
-| spring | `mvc/person/PersonViewController.java` | All reset endpoints (OAuth, email-code, admin, tickets) |
-| spring | `mvc/person/Email/ResetCode.java` | Token signing, rate limiting, bonus-attempt grants |
+| spring | `mvc/person/PersonViewController.java` | All reset endpoints (OAuth, email-code, admin) |
+| spring | `mvc/person/Email/ResetCode.java` | Token signing, rate limiting |
 | spring | `mvc/person/GoogleIdTokenVerifier.java` | Server-side Google ID token verification |
 | flask | `api/user.py` (`_ResetPasswordVerified`) | Frontend-facing reset-password endpoint, local token verification |
-| spring | `mvc/person/ResetTicket.java` / `ResetTicketJpaRepository.java` | Reset-ticket persistence |
-| spring | `security/MvcSecurityConfig.java` | `permitAll()` list — see the ⚠️ note under "Escape hatch" |
-| spring | `scripts/inject_reset_tickets.py` | Test-creates tickets via the real (unauthenticated) endpoint |
-| spring | `templates/person/read.html` | Admin portal — reset-password button, ticket panel |
+| spring | `security/MvcSecurityConfig.java` | `permitAll()` list |
+| spring | `templates/person/read.html` | Admin portal — reset-password button |
 | spring | `templates/login.html` | Server-rendered login page |
 | spring | `security/JwtTokenUtil.java` | JWT issuance/validation, `tokenVersion` claim |
 | spring | `security/JwtRequestFilter.java` | JWT validation on `/api/**` only — see MVC-session scope note |
 | spring | `security/RateLimitFilter.java` | Global per-request rate limiter (not endpoint-specific) |
-| flask | `api/user.py` (`_InternalPasswordSync`) | Receives the sync call from Spring |
 | flask | `api/user.py` (`_Security`) | JWT issuance, `token_version` + `exp` claims |
 | flask | `api/authorize.py` | Session/JWT validation (`auth_required`), `token_version` check |
 | flask | `main.py` (`load_user`, `reset_password`) | Flask-Login session validation, admin reset-to-default route |
