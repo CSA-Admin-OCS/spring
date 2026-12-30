@@ -405,9 +405,10 @@ public class BackupsController {
                     groupMap.put("name", group.getName());
                     groupMap.put("period", group.getPeriod());
                     
-                    // Extract basic info for each member
+                    // Extract basic info for each member. Queried, since the lazy groupMembers
+                    // list can't load here: no transaction is open.
                     List<Map<String, Object>> membersList = new ArrayList<>();
-                    for (Person person : group.getGroupMembers()) {
+                    for (Person person : groupsRepository.findMembersOf(group.getId())) {
                         Map<String, Object> personInfo = new HashMap<>();
                         personInfo.put("id", person.getId());
                         personInfo.put("uid", person.getUid());
