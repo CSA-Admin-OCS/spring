@@ -45,6 +45,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.client.RestTemplate;
@@ -265,7 +266,8 @@ public class ImportsController {
      * Import data from the most recent backup file for all endpoints
      */
     @PostMapping("/specific/import-all-latest")
-    public ResponseEntity<Map<String, Object>> importAllFromLatestBackups() {
+    public ResponseEntity<Map<String, Object>> importAllFromLatestBackups(
+            @RequestHeader(value = HttpHeaders.COOKIE, required = false) String cookies) {
         System.out.println("Starting import process from latest backups...");
         
         Map<String, Object> results = new HashMap<>();
@@ -274,7 +276,7 @@ public class ImportsController {
         
         for (ImportEndpoint endpoint : endpoints) {
             try {
-                importFromLatestBackup(endpoint);
+                importFromLatestBackup(endpoint, cookies);
                 successes.add(endpoint.getDirectoryName());
             } catch (Exception e) {
                 System.err.println("Failed to import to endpoint " + endpoint.getPath() + ": " + e.getMessage());
@@ -296,7 +298,8 @@ public class ImportsController {
     @PostMapping("/specific/import-specific")
     public ResponseEntity<Map<String, Object>> importFromSpecificFile(
             @RequestParam String directoryName, 
-            @RequestParam String filename) {
+            @RequestParam String filename,
+            @RequestHeader(value = HttpHeaders.COOKIE, required = false) String cookies) {
         
         Map<String, Object> result = new HashMap<>();
         
@@ -327,7 +330,7 @@ public class ImportsController {
                 return ResponseEntity.badRequest().body(result);
             }
 
-            importFromSpecificFile(endpoint, filePath);
+            importFromSpecificFile(endpoint, filePath, cookies);
             result.put("success", true);
             result.put("message", "Successfully imported from " + filename);
             result.put("directory", directoryName);
@@ -663,7 +666,7 @@ public class ImportsController {
     /**
      * Import from the latest backup for a specific endpoint
      */
-    private void importFromLatestBackup(ImportEndpoint endpoint) throws IOException {
+    private void importFromLatestBackup(ImportEndpoint endpoint, String cookies) throws IOException {
         Path backupDir = Paths.get(backupBasePath, endpoint.getDirectoryName());
         
         if (!Files.exists(backupDir)) {
@@ -682,13 +685,13 @@ public class ImportsController {
         Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
         
         Path latestFile = files[0].toPath();
-        importFromSpecificFile(endpoint, latestFile);
+        importFromSpecificFile(endpoint, latestFile, cookies);
     }
 
     /**
      * Import from a specific file path for a specific endpoint
      */
-    private void importFromSpecificFile(ImportEndpoint endpoint, Path filePath) throws IOException {
+    private void importFromSpecificFile(ImportEndpoint endpoint, Path filePath, String cookies) throws IOException {
         String url = "http://localhost:" + serverPort + endpoint.getPath();
         
         try {
@@ -707,6 +710,9 @@ public class ImportsController {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.add("X-Import-Source", "backup-restore");
+            if (cookies != null) {
+                headers.add(HttpHeaders.COOKIE, cookies); // the endpoint needs the admin's sign-in too
+            }
             headers.add("X-Import-Timestamp", LocalDateTime.now().format(TIMESTAMP_FORMAT));
             
             // Create HTTP entity
