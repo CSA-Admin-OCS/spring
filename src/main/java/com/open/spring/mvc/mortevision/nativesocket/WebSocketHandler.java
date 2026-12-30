@@ -99,7 +99,7 @@ public class WebSocketHandler extends TextWebSocketHandler {
                 payload.put("context","viewerAcceptServer");
 
                 for (WebSocketSession webSocketSession : sessions) {
-                    if (webSocketSession.isOpen() && !session.getId().equals(returnID)) {
+                    if (webSocketSession.isOpen() && webSocketSession.getId().equals(returnID)) {
                         try {
                             webSocketSession.sendMessage(new TextMessage(payload.toString()));
                         } catch (IOException e) {
