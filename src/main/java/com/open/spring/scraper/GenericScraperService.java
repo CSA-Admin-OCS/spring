@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -374,11 +375,14 @@ public class GenericScraperService {
 
     private String withQueryParam(String url, String key, String value) {
         URI uri = URI.create(url);
-        String existing = uri.getQuery();
+        // Raw, so an encoded value like "R%26D" stays encoded; the page number replaces one already there
+        String existing = uri.getRawQuery() == null ? null : Arrays.stream(uri.getRawQuery().split("&"))
+                .filter(part -> !part.isEmpty() && !part.equals(key) && !part.startsWith(key + "="))
+                .collect(Collectors.joining("&"));
         String encoded = URLEncoder.encode(value, StandardCharsets.UTF_8);
         String pair = key + "=" + encoded;
         String newQuery = existing == null || existing.isBlank() ? pair : existing + "&" + pair;
-        String path = uri.getPath() == null ? "" : uri.getPath();
+        String path = uri.getRawPath() == null ? "" : uri.getRawPath();
         String scheme = uri.getScheme() + "://";
         String host = uri.getAuthority();
         return scheme + host + path + "?" + newQuery;
