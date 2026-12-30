@@ -579,14 +579,18 @@ public class OCSAnalyticsController {
                     .sum();
             stats.put("globalTotalCodeExecutions", totalCodeExecutions);
             
+            // Same rows as the per-user averages in OCSAnalyticsRepository: sessions with nothing measured don't count
             Double avgInteraction = allAnalytics.stream()
-                    .mapToDouble(a -> a.getInteractionPercentage() != null ? a.getInteractionPercentage() : 0)
+                    .filter(a -> a.getInteractionPercentage() != null && a.getInteractionPercentage() > 0)
+                    .mapToDouble(OCSAnalytics::getInteractionPercentage)
                     .average()
                     .orElse(0.0);
             stats.put("globalAverageInteraction", avgInteraction);
             
             Double avgAccuracy = allAnalytics.stream()
-                    .mapToDouble(a -> a.getAccuracyPercentage() != null ? a.getAccuracyPercentage() : 0)
+                    .filter(a -> a.getQuestionsAnswered() != null && a.getQuestionsAnswered() > 0
+                            && a.getAccuracyPercentage() != null)
+                    .mapToDouble(OCSAnalytics::getAccuracyPercentage)
                     .average()
                     .orElse(0.0);
             stats.put("globalAverageAccuracy", avgAccuracy);
