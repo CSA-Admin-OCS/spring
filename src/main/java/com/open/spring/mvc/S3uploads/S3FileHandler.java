@@ -41,6 +41,9 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 // @ConditionalOnProperty(name = "file.storage-type", havingValue = "prod")
 public class S3FileHandler implements FileHandler {
 
+    /** The most keys S3 takes in one DeleteObjects call. */
+    private static final int MAX_KEYS_PER_CALL = 1000;
+
     @Value("${aws.s3.bucket-name}")
     private String bucketName;
 
@@ -165,28 +168,20 @@ public class S3FileHandler implements FileHandler {
 
         try {
             // 1. List objects to delete
-            ListObjectsV2Request listReq = ListObjectsV2Request.builder()
-                    .bucket(bucketName)
-                    .prefix(prefix)
-                    .build();
-
-            ListObjectsV2Response listRes = s3Client.listObjectsV2(listReq);
-
-            if (listRes.contents().isEmpty()) {
-                return true;
-            }
-
-            // 2. Prepare batch delete
-            List<ObjectIdentifier> objectsToDelete = listRes.contents().stream()
-                    .map(s3Object -> ObjectIdentifier.builder().key(s3Object.key()).build())
+            List<ObjectIdentifier> objectsToDelete = listKeys(prefix).stream()
+                    .map(key -> ObjectIdentifier.builder().key(key).build())
                     .collect(Collectors.toList());
 
-            DeleteObjectsRequest deleteReq = DeleteObjectsRequest.builder()
-                    .bucket(bucketName)
-                    .delete(Delete.builder().objects(objectsToDelete).build())
-                    .build();
+            // 2. Batch delete, at most MAX_KEYS_PER_CALL at a time
+            for (int start = 0; start < objectsToDelete.size(); start += MAX_KEYS_PER_CALL) {
+                int end = Math.min(start + MAX_KEYS_PER_CALL, objectsToDelete.size());
+                DeleteObjectsRequest deleteReq = DeleteObjectsRequest.builder()
+                        .bucket(bucketName)
+                        .delete(Delete.builder().objects(objectsToDelete.subList(start, end)).build())
+                        .build();
 
-            s3Client.deleteObjects(deleteReq);
+                s3Client.deleteObjects(deleteReq);
+            }
             log.debug("S3 delete removed {} files", objectsToDelete.size());
             return true;
         } catch (Exception e) {
@@ -203,16 +198,7 @@ public class S3FileHandler implements FileHandler {
         }
 
         try {
-            ListObjectsV2Request listReq = ListObjectsV2Request.builder()
-                    .bucket(bucketName)
-                    .prefix(prefix)
-                    .build();
-
-            ListObjectsV2Response listRes = s3Client.listObjectsV2(listReq);
-
-            return listRes.contents().stream()
-                    .map(s3Object -> s3Object.key())
-                    .collect(Collectors.toList());
+            return listKeys(prefix);
         } catch (Exception e) {
             logFailure("list", e);
             return new ArrayList<>();
@@ -332,6 +318,22 @@ public class S3FileHandler implements FileHandler {
         } else {
             log.warn("S3 {} failed", operation, e);
         }
+    }
+
+    /** Every key under the prefix. S3 answers at most 1000 at a time, so this follows the pages. */
+    private List<String> listKeys(String prefix) {
+        List<String> keys = new ArrayList<>();
+        String continuationToken = null;
+        do {
+            ListObjectsV2Response page = s3Client.listObjectsV2(ListObjectsV2Request.builder()
+                    .bucket(bucketName)
+                    .prefix(prefix)
+                    .continuationToken(continuationToken)
+                    .build());
+            page.contents().forEach(s3Object -> keys.add(s3Object.key()));
+            continuationToken = Boolean.TRUE.equals(page.isTruncated()) ? page.nextContinuationToken() : null;
+        } while (continuationToken != null);
+        return keys;
     }
 
     private String generateKey(String uid, String filename) {
