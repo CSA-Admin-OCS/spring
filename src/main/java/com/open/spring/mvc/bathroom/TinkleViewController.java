@@ -81,8 +81,6 @@ public class TinkleViewController {
             DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
             
             for (Tinkle tinkle : tinkleList) {
-                Map<String, Object> row = new HashMap<>();
-                
                 // Handle null values
                 String personName = tinkle.getPersonName() != null ? tinkle.getPersonName() : "Unknown";
                 String timeIn = tinkle.getTimeIn() != null ? tinkle.getTimeIn() : "";
@@ -90,42 +88,45 @@ public class TinkleViewController {
                 // Skip entries with empty timeIn
                 if (timeIn.isEmpty()) continue;
                 
-
-                row.put("person_name", personName);
-                String formattedTimeIn = tinkleStatisticsService.formatTimeIn(timeIn);
-                row.put("timeIn", formattedTimeIn);
+                // One row per trip: a student's trips are all in one record, on different days
+                for (String trip : timeIn.split(",")) {
+                    Map<String, Object> row = new HashMap<>();
+                    row.put("person_name", personName);
+                    String formattedTimeIn = tinkleStatisticsService.formatTimeIn(trip);
+                    row.put("timeIn", formattedTimeIn);
                 
-                // Extract day from timeIn
-                String day = tinkleStatisticsService.extractDay(timeIn);
-                row.put("day", day);
+                    // Extract day from timeIn
+                    String day = tinkleStatisticsService.extractDay(trip);
+                    row.put("day", day);
                 
-                // Calculate and format duration
-                String duration = tinkleStatisticsService.calculateDurationFormatted(timeIn);
-                row.put("duration", duration);
+                    // Calculate and format duration
+                    String duration = tinkleStatisticsService.calculateDurationFormatted(trip);
+                    row.put("duration", duration);
                 
-                // Add to formatted list
-                tinkleDataFormatted.add(row);
+                    // Add to formatted list
+                    tinkleDataFormatted.add(row);
                 
-                // Determine which weekday this entry belongs to
-                try {
-                    String[] times = timeIn.split("--");
-                    if (times.length >= 1) {
-                        LocalDateTime entryDateTime = LocalDateTime.parse(times[0].trim(), dateFormatter);
-                        LocalDate entryDate = entryDateTime.toLocalDate();
+                    // Determine which weekday this entry belongs to
+                    try {
+                        String[] times = trip.split("--");
+                        if (times.length >= 1) {
+                            LocalDateTime entryDateTime = LocalDateTime.parse(times[0].trim(), dateFormatter);
+                            LocalDate entryDate = entryDateTime.toLocalDate();
                         
-                        // If the entry is within the current week (Monday-Friday only)
-                        if (!entryDate.isBefore(currentWeekStart) && !entryDate.isAfter(currentWeekEnd)) {
-                            int dayOfWeek = entryDate.getDayOfWeek().getValue(); // 1 (Monday) to 7 (Sunday)
+                            // If the entry is within the current week (Monday-Friday only)
+                            if (!entryDate.isBefore(currentWeekStart) && !entryDate.isAfter(currentWeekEnd)) {
+                                int dayOfWeek = entryDate.getDayOfWeek().getValue(); // 1 (Monday) to 7 (Sunday)
                             
-                            // Only process weekdays (1-5, Monday-Friday)
-                            if (dayOfWeek >= 1 && dayOfWeek <= 5) {
-                                int dayIndex = dayOfWeek - 1; // Convert to 0-based index
-                                weekdays.get(dayIndex).getEntries().add(row);
+                                // Only process weekdays (1-5, Monday-Friday)
+                                if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+                                    int dayIndex = dayOfWeek - 1; // Convert to 0-based index
+                                    weekdays.get(dayIndex).getEntries().add(row);
+                                }
                             }
                         }
+                    } catch (Exception e) {
+                        // Skip entries with invalid dates
                     }
-                } catch (Exception e) {
-                    // Skip entries with invalid dates
                 }
             }
 
