@@ -68,4 +68,8 @@ public class SynergyGradeRequest {
     public boolean isAccepted() {
         return this.status == 1;
     }
+
+    public boolean isRejected() {
+        return this.status == 2;
+    }
 }
