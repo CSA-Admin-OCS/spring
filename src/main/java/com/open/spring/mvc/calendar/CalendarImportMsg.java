@@ -103,7 +103,10 @@ public final class CalendarImportMsg {
             }
             m = MONTH_DAY.matcher(text);
             if (m.find()) {
-                return LocalDate.of(today.getYear(), Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+                LocalDate thisYear = LocalDate.of(today.getYear(), Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+                // The nearest one: "Week of 1/4" posted in late December is next month, not last January
+                return thisYear.isBefore(today.minusMonths(6)) ? thisYear.plusYears(1)
+                        : thisYear.isAfter(today.plusMonths(6)) ? thisYear.minusYears(1) : thisYear;
             }
             m = ORDINAL_DAY.matcher(text);
             if (m.find()) {
