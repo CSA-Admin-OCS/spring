@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -318,11 +319,13 @@ public class SprintDateApiController {
             return new ResponseEntity<>(response, isNew ? HttpStatus.CREATED : HttpStatus.OK);
 
         } catch (IllegalArgumentException e) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly(); // keep the old dates and events
             return new ResponseEntity<>(
                 Map.of("error", e.getMessage()),
                 HttpStatus.BAD_REQUEST
             );
         } catch (Exception e) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly(); // keep the old dates and events
             return new ResponseEntity<>(
                 Map.of("error", "Error updating sprint date: " + e.getMessage()),
                 HttpStatus.INTERNAL_SERVER_ERROR
