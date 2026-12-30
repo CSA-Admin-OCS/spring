@@ -22,7 +22,7 @@ public class HallPassService {
     }
 
     public HallPass getActivePassForUser(String username) {
-        return tinkleRepository.findByPersonIdAndCheckoutIsNull(username).orElse(null);
+        return tinkleRepository.findFirstByPersonIdAndCheckoutIsNullOrderByIdAsc(username).orElse(null);
     }
 
     public Teacher getTeacherForActivePass(HallPass pass) {
@@ -31,6 +31,10 @@ public class HallPassService {
 
     public HallPass requestPass(Long teacherId, int period, String activity, String email) {
         if (email != null) {
+            HallPass activePass = getActivePassForUser(email);
+            if (activePass != null) {
+                return activePass; // one pass at a time; check in before requesting another
+            }
             HallPass pass = new HallPass();
             pass.setPersonId(email);
             pass.setTeacher_id(teacherId);
@@ -44,13 +48,12 @@ public class HallPassService {
 
     public boolean checkoutPass(String email) {
         if (email != null) {
-            Optional<HallPass> activePass = tinkleRepository.findByPersonIdAndCheckoutIsNull(email);
-            if (activePass.isPresent()) {
-                HallPass pass = activePass.get();
+            List<HallPass> activePasses = tinkleRepository.findAllByPersonIdAndCheckoutIsNull(email);
+            for (HallPass pass : activePasses) {
                 pass.setCheckout(new Date(System.currentTimeMillis()));
                 tinkleRepository.save(pass);
-                return true;
             }
+            return !activePasses.isEmpty();
         }
         return false;
     }
