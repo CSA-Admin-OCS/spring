@@ -15,7 +15,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.mockito.Spy;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
@@ -35,12 +39,18 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.open.spring.system.SchoolClock;
 
 /** The JSON contract of /api/calendar: what the calendar page and the CS Pathway game send and read. */
 public class CalendarEventApiRestControllerTest {
 
     @Mock
     private CalendarEventService calendarEventService;
+
+    // 7 pm on October 26 at the school, already October 27 in UTC
+    @Spy
+    private SchoolClock schoolClock = new SchoolClock(
+            Clock.fixed(Instant.parse("2026-10-27T02:00:00Z"), ZoneId.of("America/Los_Angeles")));
 
     @InjectMocks
     private CalendarEventApiRestController controller;
@@ -73,6 +83,14 @@ public class CalendarEventApiRestControllerTest {
         node.fieldNames().forEachRemaining(names::add);
         names.sort(null);
         return names;
+    }
+
+    @Test
+    public void nextDayIsTomorrowAtTheSchool() throws Exception {
+        when(calendarEventService.getEventsByDate(LocalDate.of(2026, 10, 27))).thenReturn(List.of(sampleEvent()));
+        mvc.perform(get("/api/calendar/events/next-day"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].date").value("2026-10-27"));
     }
 
     @Test

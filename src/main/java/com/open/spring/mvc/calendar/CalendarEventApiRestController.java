@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.open.spring.system.SchoolClock;
 
 /**
  * The calendar's REST API (ingress and egress). Jackson turns each JSON body into
@@ -35,6 +36,9 @@ public class CalendarEventApiRestController {
 
     @Autowired
     private CalendarEventService calendarEventService;
+
+    @Autowired
+    private SchoolClock schoolClock;
 
     /** DTO for one event to add (add_event, add_bulk, and each item of add_events). Dates are YYYY-MM-DD. */
     public record EventRequest(String title, String date, String description, String type, String period,
@@ -159,7 +163,7 @@ public class CalendarEventApiRestController {
     /** POST /api/calendar/add - a Slack message; CalendarImportMsg reads any weekly plan in it. */
     @PostMapping("/add")
     public void addEventsFromSlackMessage(@RequestBody Map<String, String> jsonMap) {
-        calendarEventService.parseSlackMessage(jsonMap, LocalDate.now());
+        calendarEventService.parseSlackMessage(jsonMap, schoolClock.today());
     }
 
     @PostMapping("/add_bulk")
@@ -406,7 +410,7 @@ public class CalendarEventApiRestController {
     @GetMapping("/events/next-day")
     public List<EventView> getNextDayEvents(@AuthenticationPrincipal UserDetails userDetails) {
         return EventView.from(filterForCurrentUser(
-                calendarEventService.getEventsByDate(LocalDate.now().plusDays(1)),
+                calendarEventService.getEventsByDate(schoolClock.today().plusDays(1)),
                 resolveIndividual(userDetails)));
     }
 
