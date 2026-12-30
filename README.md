@@ -70,6 +70,11 @@ Use the **REST Client** VS Code extension and select the `local` or `deployed` e
 
 Authenticate first for requests that require the signed-in game/student. Configure `baseUrl`, `adminUid`, and `adminPassword` under `rest-client.environmentVariables` in `.vscode/settings.json`. The `.vscode/` directory is Git-ignored; keep passwords and other secrets there locally, never in an `.http` file or commit. The Toolchain agent example submits deliberately failing sample evidence unless replaced with actual local results. Treat returned pairing codes and agent tokens as credentials. Test only systems and accounts you are authorized to use.
 
+## Security check on pull requests
+
+Every pull request is scanned for committed keys, unescaped user text, unsafe handlers, vulnerable new dependencies and
+open routes. When the check fails, or to run it before you push, see [.github/security/README.md](.github/security/README.md).
+
 ## Getting started
 
 Java 21 or higher is requirement using VSCode tooling.
