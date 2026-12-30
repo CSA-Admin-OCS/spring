@@ -774,6 +774,11 @@ public class PersonViewController {
             return new ResponseEntity<Object>(HttpStatus.NO_CONTENT);
         }
 
+        // Checked before the token is spent: a password the save would refuse must not use up the single-use token.
+        if (requestBody.getNewPassword() == null || !requestBody.getNewPassword().matches(Person.PASSWORD_PATTERN)) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("error", Person.PASSWORD_RULE));
+        }
+
         if (!ResetCode.validateAndConsume(personToReset.getUid(), requestBody.getResetToken())) {
             logger.warn("AUDIT oauth_reset_complete_denied uid={} reason=invalid_token", personToReset.getUid());
             return new ResponseEntity<Object>(HttpStatus.FORBIDDEN);
