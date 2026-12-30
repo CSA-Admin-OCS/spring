@@ -345,14 +345,10 @@ public class CommentApiController {
                     .body(Map.of("message", "Only the comment author or an administrator can delete this comment"));
         }
 
-        // Cascade delete all nested replies to this comment
-        List<Comment> replies = CommentJPA.findByParentCommentId(commentId);
-        if (replies != null && !replies.isEmpty()) {
-            CommentJPA.deleteAll(replies);
-        }
-
-        // Then delete the comment itself
-        CommentJPA.delete(toDelete);
+        // Cascade delete all nested replies to this comment, replies to replies included
+        Map<Long, Comment> thread = new HashMap<>();
+        collectThread(toDelete, thread);
+        CommentJPA.deleteAll(thread.values());
         return ResponseEntity.ok(Map.of("success", true, "message", "Comment and all replies deleted"));
     }
 
@@ -368,5 +364,11 @@ public class CommentApiController {
         return userDetails.getAuthorities().stream()
                 .map(authority -> authority.getAuthority())
                 .anyMatch(role -> "ROLE_ADMIN".equals(role) || "ROLE_TEACHER".equals(role));
+    }
+
+    private void collectThread(Comment comment, Map<Long, Comment> thread) {
+        if (thread.putIfAbsent(comment.getId(), comment) == null) {
+            CommentJPA.findByParentCommentId(comment.getId()).forEach(reply -> collectThread(reply, thread));
+        }
     }
 }
