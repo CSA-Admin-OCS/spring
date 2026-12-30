@@ -1519,7 +1519,7 @@ public class AssignmentsApiController {
     
             // Assign graders to the current submission
             // Create a new list instead of sharing the existing one
-            currentSubmission.setAssignedGraders(graderSubmission.getSubmitter().getMembers());
+            currentSubmission.setAssignedGraders(new ArrayList<>(graderSubmission.getSubmitter().getMembers()));
         }
 
     
