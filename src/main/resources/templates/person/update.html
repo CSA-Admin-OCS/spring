@@ -6,6 +6,7 @@
     <div class="container py-4">
         <!-- The 'body' section is defined using Thymeleaf's layout fragment. It will replace the 'body' content in the base layout -->
         <h3>Update Info</h3> <!-- Header for Update Info section -->
+        <p class="text-danger" th:if="${#strings.equals(param.error, 'sid-taken')}">Another account already has this student ID, so nothing was changed.</p>
         <form class="form-inline" action="#" th:action="@{/mvc/person/update}" th:object="${person}" method="POST"
             onsubmit="(function(event){event.submitter.innerHTML='<span class=\'spinner-border spinner-border-sm\' role=\'status\' aria-hidden=\'true\'></span>';})(event)">
 

@@ -35,7 +35,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.open.spring.mvc.bathroom.TinkleJPARepository;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -72,8 +71,6 @@ public class PersonApiController {
     private PersonDetailsService personDetailsService;
 
 
-    @Autowired
-    private TinkleJPARepository tinkleRepository;
 
     // application.properties default, overridden by DEFAULT_PASSWORD in .env
     @Value("${person.default-password}")
@@ -194,6 +191,12 @@ public class PersonApiController {
                 JSONObject responseObject = new JSONObject();
                 responseObject.put("error", "UID cannot be changed through this endpoint");
                 return new ResponseEntity<>(responseObject.toString(), HttpStatus.FORBIDDEN);
+            }
+
+            if (sidChanged && personDetailsService.isSidTaken(personDto.getSid(), existingPerson.getId())) {
+                JSONObject responseObject = new JSONObject();
+                responseObject.put("error", "A person with sid '" + personDto.getSid() + "' already exists");
+                return new ResponseEntity<>(responseObject.toString(), HttpStatus.CONFLICT);
             }
 
             StringBuilder changedFields = new StringBuilder();
@@ -438,7 +441,7 @@ public class PersonApiController {
             return new ResponseEntity<>(responseObject.toString(), responseHeaders, HttpStatus.CONFLICT);
         }
 
-        if (sid != null && !sid.isBlank() && tinkleRepository.findBySid(sid).isPresent()) {
+        if (personDetailsService.isSidTaken(sid, null)) {
             HttpHeaders responseHeaders = new HttpHeaders();
             responseHeaders.setContentType(MediaType.APPLICATION_JSON);
             JSONObject responseObject = new JSONObject();
@@ -808,6 +811,12 @@ public class PersonApiController {
                     responseObject.put("error", "Current password is required for sensitive updates");
                     return new ResponseEntity<>(responseObject.toString(), HttpStatus.FORBIDDEN);
                 }
+            }
+
+            if (sidChanged && personDetailsService.isSidTaken(personDto.getSid(), existingPerson.getId())) {
+                JSONObject responseObject = new JSONObject();
+                responseObject.put("error", "A person with sid '" + personDto.getSid() + "' already exists");
+                return new ResponseEntity<>(responseObject.toString(), HttpStatus.CONFLICT);
             }
 
             StringBuilder changedFields = new StringBuilder();

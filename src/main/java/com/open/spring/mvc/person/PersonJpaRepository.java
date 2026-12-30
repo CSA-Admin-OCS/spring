@@ -65,6 +65,10 @@ public interface PersonJpaRepository extends JpaRepository<Person, Long> {
 
     boolean existsByEmail(String email);
 
+    boolean existsBySid(String sid);
+
+    boolean existsBySidAndIdNot(String sid, Long id);
+
     Person findByUidAndPassword(String uid, String password); // Adjusted to use UID for authentication
 
     boolean existsByUid(String uid); // Check existence by UID
